@@ -1,0 +1,357 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#050506">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Panel · TechDev</title>
+  <link rel="preload" href="/static/fonts/plus-jakarta-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/static/fonts/jetbrains-mono-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/static/css/main.css?v={{ asset_version }}">
+  <link rel="stylesheet" href="/static/css/admin.css?v={{ asset_version }}">
+  <link rel="icon" href="/static/img/favicon.svg" type="image/svg+xml">
+</head>
+<body>
+  <div class="aurora" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <div class="starfield" aria-hidden="true" data-starfield></div>
+    <div class="topbar-inner">
+      <a class="brand" href="/admin">
+        <span class="brand-mark">TD</span>
+        <span class="brand-text"><strong>TechDev</strong> Panel</span>
+      </a>
+      <div class="topbar-actions">
+        <a class="btn btn-ghost btn-sm" href="/" target="_blank" rel="noopener">Ver el sitio</a>
+        <form method="post" action="/admin/logout">
+          <button class="btn btn-ghost btn-sm" type="submit">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4M10 17l5-5-5-5M15 12H3"/></svg>
+            Salir
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <nav class="tabs" aria-label="Secciones del panel">
+      <div class="tabs-track" role="tablist">
+        <button class="tab active" type="button" role="tab" aria-selected="true" data-admin-tab="servicios">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 3 8l9 5 9-5-9-5Z"/><path d="m3 13 9 5 9-5"/></svg>
+          <span>Servicios</span><span class="admin-count" data-count="services">0</span>
+        </button>
+        <button class="tab" type="button" role="tab" aria-selected="false" data-admin-tab="aplicaciones">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.6"/><rect x="14" y="3" width="7" height="7" rx="1.6"/><rect x="3" y="14" width="7" height="7" rx="1.6"/><rect x="14" y="14" width="7" height="7" rx="1.6"/></svg>
+          <span>Aplicaciones</span><span class="admin-count" data-count="apps">0</span>
+        </button>
+        <button class="tab" type="button" role="tab" aria-selected="false" data-admin-tab="blog">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h10l4 4v12H5V4Z"/><path d="M15 4v4h4M8 12h8M8 16h6"/></svg>
+          <span>Blog</span><span class="admin-count" data-count="posts">0</span>
+        </button>
+        <button class="tab" type="button" role="tab" aria-selected="false" data-admin-tab="contactos">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8 8 0 0 1-8 8H7l-4 2 1.2-4.2A8 8 0 1 1 21 12Z"/><path d="M8.5 11h7M8.5 14.5h4"/></svg>
+          <span>Contactos</span>
+        </button>
+      </div>
+    </nav>
+  </header>
+
+  <main class="admin-page">
+    {% if default_password %}
+    <div class="alert alert-warn">
+      Se está usando la contraseña de ejemplo. Cámbiala antes de publicar el sitio.
+    </div>
+    {% endif %}
+
+    <section class="admin-section" data-admin-panel="servicios">
+      <header class="admin-head">
+        <div>
+          <span class="eyebrow">Servicios</span>
+          <h1>Tarjetas de servicio</h1>
+          <p class="muted">Muestra qué desarrollas: sitios web, apps Android, bots o automatización.</p>
+        </div>
+        <button class="btn btn-primary" type="button" data-new="service">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+          Nuevo servicio
+        </button>
+      </header>
+      <div class="admin-list" data-admin-list="services">
+        <p class="muted">Cargando…</p>
+      </div>
+    </section>
+
+    <section class="admin-section" data-admin-panel="aplicaciones" hidden>
+      <header class="admin-head">
+        <div>
+          <span class="eyebrow">Aplicaciones</span>
+          <h1>Aplicaciones publicadas</h1>
+          <p class="muted">Fichas con tipo, fotos, descripción, precio y botón de contacto.</p>
+        </div>
+        <button class="btn btn-primary" type="button" data-new="app">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+          Nueva aplicación
+        </button>
+      </header>
+      <div class="admin-list" data-admin-list="apps">
+        <p class="muted">Cargando…</p>
+      </div>
+    </section>
+
+    <section class="admin-section" data-admin-panel="blog" hidden>
+      <header class="admin-head">
+        <div>
+          <span class="eyebrow">Blog</span>
+          <h1>Publicaciones</h1>
+          <p class="muted">Las tarjetas abren una ventana con el texto completo en Markdown.</p>
+        </div>
+        <button class="btn btn-primary" type="button" data-new="post">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+          Nueva publicación
+        </button>
+      </header>
+      <div class="admin-list" data-admin-list="posts">
+        <p class="muted">Cargando…</p>
+      </div>
+    </section>
+
+    <section class="admin-section" data-admin-panel="contactos" hidden>
+      <header class="admin-head">
+        <div>
+          <span class="eyebrow">Contactos</span>
+          <h1>Datos de contacto</h1>
+          <p class="muted">Se muestran en la pestaña Contactos y en los botones del sitio.</p>
+        </div>
+      </header>
+
+      <form class="card card-pad contact-form" data-contact-form>
+        <div class="form-grid">
+          <div class="field">
+            <label for="contact-phone">Número de teléfono</label>
+            <input id="contact-phone" name="phone" type="tel" maxlength="120" placeholder="+53 5 555 1234" autocomplete="off">
+            <p class="hint">Se abre con la aplicación de llamadas del visitante.</p>
+          </div>
+          <div class="field">
+            <label for="contact-email">Correo electrónico</label>
+            <input id="contact-email" name="email" type="email" maxlength="120" placeholder="contacto@techdev.cu" autocomplete="off">
+            <p class="hint">Se abre el gestor de correo del visitante.</p>
+          </div>
+          <div class="field">
+            <label for="contact-whatsapp">WhatsApp</label>
+            <input id="contact-whatsapp" name="whatsapp" type="tel" maxlength="120" placeholder="+53 5 555 1234" autocomplete="off">
+            <p class="hint">Con código de país; se convierte en enlace de WhatsApp.</p>
+          </div>
+          <div class="field">
+            <label for="contact-telegram">Telegram</label>
+            <input id="contact-telegram" name="telegram" maxlength="120" placeholder="@techdev" autocomplete="off">
+            <p class="hint">Usuario con o sin @, o enlace completo de Telegram.</p>
+          </div>
+        </div>
+        <div class="form-actions">
+          <button class="btn btn-primary" type="submit">Guardar contactos</button>
+          <span class="hint">Los cambios se ven al instante en el sitio.</span>
+        </div>
+      </form>
+    </section>
+  </main>
+
+  <dialog class="dialog" id="service-dialog">
+    <form class="dialog-card" data-form="service" novalidate>
+      <header class="dialog-head">
+        <h2 data-dialog-title>Nuevo servicio</h2>
+        <button class="icon-btn" type="button" data-dialog-close aria-label="Cerrar">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+      </header>
+      <div class="form-stack">
+        <div class="field">
+          <label for="service-title">Título</label>
+          <input id="service-title" name="title" maxlength="120" required placeholder="Sitios y aplicaciones web">
+        </div>
+        <div class="field">
+          <label for="service-description">Descripción</label>
+          <textarea id="service-description" name="description" rows="4" maxlength="1200" placeholder="Qué incluye este servicio…"></textarea>
+        </div>
+        <div class="field">
+          <label>Imagen de la tarjeta</label>
+          <div class="image-field" data-images data-max="1">
+            <div class="image-grid" data-image-grid></div>
+            <div class="image-tools">
+              <label class="file-btn">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M5 20h14"/></svg>
+                Subir imagen
+                <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" data-image-file>
+              </label>
+              <div class="url-add">
+                <input type="text" inputmode="url" placeholder="https://…" data-image-url aria-label="URL de imagen">
+                <button class="btn btn-ghost btn-sm" type="button" data-image-add>Agregar</button>
+              </div>
+            </div>
+            <p class="hint" data-image-note>JPG, PNG, WEBP o GIF · máximo {{ max_upload_mb }} MB.</p>
+          </div>
+        </div>
+        <div class="form-grid">
+          <div class="field">
+            <label for="service-link">Enlace de acceso</label>
+            <input id="service-link" name="link_url" maxlength="800" placeholder="#contactos o https://…">
+          </div>
+          <div class="field">
+            <label for="service-link-label">Texto del enlace</label>
+            <input id="service-link-label" name="link_label" maxlength="60" placeholder="Solicitar información">
+          </div>
+        </div>
+        <div class="form-grid form-grid--side">
+          <div class="field">
+            <label for="service-sort">Orden</label>
+            <input id="service-sort" name="sort_order" type="number" step="1" value="0">
+          </div>
+          <label class="check">
+            <input type="checkbox" name="visible" checked>
+            Mostrar en el sitio
+          </label>
+        </div>
+      </div>
+      <footer class="dialog-actions">
+        <button class="btn btn-danger" type="button" data-dialog-delete hidden>Eliminar</button>
+        <button class="btn btn-ghost" type="button" data-dialog-close>Cancelar</button>
+        <button class="btn btn-primary" type="submit">Guardar servicio</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <dialog class="dialog" id="app-dialog">
+    <form class="dialog-card" data-form="app" novalidate>
+      <header class="dialog-head">
+        <h2 data-dialog-title>Nueva aplicación</h2>
+        <button class="icon-btn" type="button" data-dialog-close aria-label="Cerrar">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+      </header>
+      <div class="form-stack">
+        <div class="form-grid">
+          <div class="field">
+            <label for="app-tag">Etiqueta (tipo de programa)</label>
+            <input id="app-tag" name="tag" maxlength="60" placeholder="Aplicación Android">
+          </div>
+          <div class="field">
+            <label for="app-price">Precio</label>
+            <input id="app-price" name="price" maxlength="60" placeholder="Reservado">
+            <p class="hint">Escribe el importe o «Reservado».</p>
+          </div>
+        </div>
+        <div class="field">
+          <label for="app-title">Título</label>
+          <input id="app-title" name="title" maxlength="120" required placeholder="Gestor de pedidos">
+        </div>
+        <div class="field">
+          <label for="app-description">Descripción</label>
+          <textarea id="app-description" name="description" rows="4" maxlength="1200" placeholder="Qué hace y para quién es…"></textarea>
+        </div>
+        <div class="field">
+          <label>Imágenes (carrusel)</label>
+          <div class="image-field" data-images data-max="8">
+            <div class="image-grid" data-image-grid></div>
+            <div class="image-tools">
+              <label class="file-btn">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M5 20h14"/></svg>
+                Subir imágenes
+                <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple data-image-file>
+              </label>
+              <div class="url-add">
+                <input type="text" inputmode="url" placeholder="https://…" data-image-url aria-label="URL de imagen">
+                <button class="btn btn-ghost btn-sm" type="button" data-image-add>Agregar</button>
+              </div>
+            </div>
+            <p class="hint" data-image-note>La primera imagen es la portada. Hasta 8 imágenes.</p>
+          </div>
+        </div>
+        <div class="field">
+          <label for="app-contact">Enlace de contacto (opcional)</label>
+          <input id="app-contact" name="contact_url" maxlength="800" placeholder="Vacío: usa tu WhatsApp con el nombre de la app">
+        </div>
+        <div class="form-grid form-grid--side">
+          <div class="field">
+            <label for="app-sort">Orden</label>
+            <input id="app-sort" name="sort_order" type="number" step="1" value="0">
+          </div>
+          <label class="check">
+            <input type="checkbox" name="visible" checked>
+            Mostrar en el sitio
+          </label>
+        </div>
+      </div>
+      <footer class="dialog-actions">
+        <button class="btn btn-danger" type="button" data-dialog-delete hidden>Eliminar</button>
+        <button class="btn btn-ghost" type="button" data-dialog-close>Cancelar</button>
+        <button class="btn btn-primary" type="submit">Guardar aplicación</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <dialog class="dialog dialog--wide" id="post-dialog">
+    <form class="dialog-card" data-form="post" novalidate>
+      <header class="dialog-head">
+        <h2 data-dialog-title>Nueva publicación</h2>
+        <button class="icon-btn" type="button" data-dialog-close aria-label="Cerrar">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+      </header>
+      <div class="form-stack">
+        <div class="form-grid">
+          <div class="field">
+            <label for="post-tag">Etiqueta</label>
+            <input id="post-tag" name="tag" maxlength="60" placeholder="Automatización">
+          </div>
+          <div class="field">
+            <label for="post-sort">Orden</label>
+            <input id="post-sort" name="sort_order" type="number" step="1" value="0">
+          </div>
+        </div>
+        <div class="field">
+          <label for="post-title">Título</label>
+          <input id="post-title" name="title" maxlength="120" required placeholder="Un título claro">
+        </div>
+        <div class="field">
+          <label for="post-markdown">Descripción completa (Markdown)</label>
+          <textarea id="post-markdown" name="markdown" rows="14" maxlength="20000" class="mono-input"
+                    placeholder="Escribe aquí. Puedes usar **negrita**, *cursiva*, `código` y bloques con ```."></textarea>
+          <p class="hint">
+            <strong>**negrita**</strong> · <em>*cursiva*</em> · <code>`monoespaciado`</code> ·
+            bloques de código con tres comillas invertidas. En la tarjeta se muestra un resumen.
+          </p>
+        </div>
+        <div class="field">
+          <label>Imágenes (carrusel)</label>
+          <div class="image-field" data-images data-max="8">
+            <div class="image-grid" data-image-grid></div>
+            <div class="image-tools">
+              <label class="file-btn">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M5 20h14"/></svg>
+                Subir imágenes
+                <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple data-image-file>
+              </label>
+              <div class="url-add">
+                <input type="text" inputmode="url" placeholder="https://…" data-image-url aria-label="URL de imagen">
+                <button class="btn btn-ghost btn-sm" type="button" data-image-add>Agregar</button>
+              </div>
+            </div>
+            <p class="hint" data-image-note>La primera imagen es la portada. Hasta 8 imágenes.</p>
+          </div>
+        </div>
+        <label class="check">
+          <input type="checkbox" name="visible" checked>
+          Mostrar en el sitio
+        </label>
+      </div>
+      <footer class="dialog-actions">
+        <button class="btn btn-danger" type="button" data-dialog-delete hidden>Eliminar</button>
+        <button class="btn btn-ghost" type="button" data-dialog-close>Cancelar</button>
+        <button class="btn btn-primary" type="submit">Guardar publicación</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="/static/js/admin.js?v={{ asset_version }}" defer></script>
+</body>
+</html>

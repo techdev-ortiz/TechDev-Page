@@ -1,15 +1,14 @@
-"""Panel de administración: login, edición de contenido, proyectos y estadísticas."""
+"""Panel de administración: sesión, contenido y carga de imágenes."""
 
 from __future__ import annotations
 
 import uuid
-from pathlib import Path
-from urllib.parse import urlparse
 
 from fastapi import APIRouter, File, HTTPException, Request, UploadFile
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
+from fastapi.templating import Jinja2Templates
 
-from ..config import settings
+from ..config import BASE_DIR, settings
 from ..security import (
     SESSION_COOKIE,
     check_password,
@@ -19,44 +18,64 @@ from ..security import (
     is_locked_out,
     register_failed_attempt,
     require_admin,
+    same_origin,
 )
-from ..stats import stats_overview
 from ..store import (
-    create_project,
-    delete_project,
-    get_all_content,
-    get_project,
-    list_projects,
-    save_content,
-    update_project,
+    admin_data,
+    create_app,
+    create_post,
+    create_service,
+    delete_app,
+    delete_post,
+    delete_service,
+    get_app,
+    get_post,
+    get_service,
+    save_contacts,
+    update_app,
+    update_post,
+    update_service,
 )
-from ..content import SECTIONS
-from .public import templates  # reutiliza el entorno Jinja
 
 router = APIRouter()
+templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
 
-SESSION_MAX_AGE = 60 * 60 * 12
 ALLOWED_IMAGE_TYPES = {
     "image/jpeg": ".jpg",
     "image/png": ".png",
     "image/webp": ".webp",
     "image/gif": ".gif",
 }
-
-
-def _same_origin(request: Request) -> bool:
-    origin = request.headers.get("origin")
-    if not origin:
-        return True
-    return urlparse(origin).netloc == request.headers.get("host", "")
+LOGIN_ERRORS = {
+    "1": "La contraseña no es correcta. Inténtalo de nuevo.",
+    "locked": "Demasiados intentos fallidos. Espera unos minutos y vuelve a probar.",
+    "setup": "El panel está bloqueado: falta definir TECHDEV_PASSWORD en el servidor.",
+    "empty": "Escribe la contraseña del panel.",
+}
 
 
 def _guard(request: Request) -> None:
     require_admin(request)
-    if not _same_origin(request):
+    if not same_origin(request):
         raise HTTPException(status_code=403, detail="Origen no permitido")
 
 
+async def _json(request: Request) -> dict:
+    try:
+        payload = await request.json()
+    except Exception:
+        raise HTTPException(status_code=400, detail="Formato inválido") from None
+    if not isinstance(payload, dict):
+        raise HTTPException(status_code=400, detail="Formato inválido")
+    return payload
+
+
+def _require_title(payload: dict) -> None:
+    if not str(payload.get("title") or "").strip():
+        raise HTTPException(status_code=400, detail="El título es obligatorio")
+
+
+# --------------------------------------------------------------------- sesión
 @router.get("/admin/login", response_class=HTMLResponse)
 def login_page(request: Request, error: str = "") -> HTMLResponse:
     if is_authenticated(request):
@@ -65,9 +84,10 @@ def login_page(request: Request, error: str = "") -> HTMLResponse:
         request=request,
         name="admin/login.html",
         context={
-            "error": error,
+            "error": LOGIN_ERRORS.get(error, ""),
             "admin_ready": settings.admin_ready,
             "default_password": settings.default_password_in_use,
+            "asset_version": settings.asset_version,
         },
     )
 
@@ -78,6 +98,8 @@ async def login_submit(request: Request) -> RedirectResponse:
         return RedirectResponse("/admin/login?error=locked", status_code=303)
     form = await request.form()
     password = str(form.get("password") or "")
+    if not password:
+        return RedirectResponse("/admin/login?error=empty", status_code=303)
     if not check_password(password):
         register_failed_attempt(request)
         return RedirectResponse("/admin/login?error=1", status_code=303)
@@ -106,80 +128,119 @@ def logout() -> RedirectResponse:
 def dashboard(request: Request) -> HTMLResponse:
     if not is_authenticated(request):
         return RedirectResponse("/admin/login", status_code=303)
-    return templates.TemplateResponse(
+    response = templates.TemplateResponse(
         request=request,
-        name="admin/dashboard.html",
+        name="admin/index.html",
         context={
-            "sections": SECTIONS,
-            "content": get_all_content(),
-            "projects": list_projects(lang="es", include_hidden=True),
-            "stats": stats_overview(days=14),
-            "base_url": settings.base_url,
+            "asset_version": settings.asset_version,
             "default_password": settings.default_password_in_use,
+            "max_upload_mb": settings.max_upload_mb,
         },
     )
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["X-Robots-Tag"] = "noindex, nofollow"
+    return response
 
 
-# ------------------------------------------------------------------ contenido
-@router.get("/admin/api/content")
-def api_get_content(request: Request) -> JSONResponse:
+@router.get("/admin/api/data")
+def api_data(request: Request) -> JSONResponse:
     _guard(request)
-    return JSONResponse(
-        {"sections": SECTIONS, "content": get_all_content()},
-        headers={"Cache-Control": "no-store"},
-    )
+    return JSONResponse(admin_data(), headers={"Cache-Control": "no-store"})
 
 
-@router.put("/admin/api/content")
-async def api_save_content(request: Request) -> JSONResponse:
+# ------------------------------------------------------------------ servicios
+@router.post("/admin/api/services")
+async def api_create_service(request: Request) -> JSONResponse:
     _guard(request)
-    payload = await request.json()
-    if not isinstance(payload, dict):
-        raise HTTPException(status_code=400, detail="Formato inválido")
-    updated = save_content(payload)
-    return JSONResponse({"ok": True, "updated": updated})
+    payload = await _json(request)
+    _require_title(payload)
+    return JSONResponse({"ok": True, "id": create_service(payload)}, status_code=201)
 
 
-# ------------------------------------------------------------------- proyectos
-@router.get("/admin/api/projects")
-def api_projects(request: Request) -> JSONResponse:
+@router.put("/admin/api/services/{service_id}")
+async def api_update_service(service_id: int, request: Request) -> JSONResponse:
     _guard(request)
-    return JSONResponse(
-        {"projects": list_projects(lang="es", include_hidden=True)},
-        headers={"Cache-Control": "no-store"},
-    )
-
-
-@router.post("/admin/api/projects")
-async def api_create_project(request: Request) -> JSONResponse:
-    _guard(request)
-    payload = await request.json()
-    if not isinstance(payload, dict):
-        raise HTTPException(status_code=400, detail="Formato inválido")
-    if not str(payload.get("title_es") or "").strip():
-        raise HTTPException(status_code=400, detail="El título en español es obligatorio")
-    project_id = create_project(payload)
-    return JSONResponse({"ok": True, "id": project_id}, status_code=201)
-
-
-@router.put("/admin/api/projects/{project_id}")
-async def api_update_project(project_id: int, request: Request) -> JSONResponse:
-    _guard(request)
-    payload = await request.json()
-    if not isinstance(payload, dict) or not get_project(project_id):
-        raise HTTPException(status_code=404, detail="Proyecto no encontrado")
-    if not str(payload.get("title_es") or "").strip():
-        raise HTTPException(status_code=400, detail="El título en español es obligatorio")
-    update_project(project_id, payload)
+    payload = await _json(request)
+    _require_title(payload)
+    if not update_service(service_id, payload):
+        raise HTTPException(status_code=404, detail="Servicio no encontrado")
     return JSONResponse({"ok": True})
 
 
-@router.delete("/admin/api/projects/{project_id}")
-def api_delete_project(project_id: int, request: Request) -> JSONResponse:
+@router.delete("/admin/api/services/{service_id}")
+def api_delete_service(service_id: int, request: Request) -> JSONResponse:
     _guard(request)
-    if not delete_project(project_id):
-        raise HTTPException(status_code=404, detail="Proyecto no encontrado")
+    if not get_service(service_id):
+        raise HTTPException(status_code=404, detail="Servicio no encontrado")
+    delete_service(service_id)
     return JSONResponse({"ok": True})
+
+
+# --------------------------------------------------------------- aplicaciones
+@router.post("/admin/api/apps")
+async def api_create_app(request: Request) -> JSONResponse:
+    _guard(request)
+    payload = await _json(request)
+    _require_title(payload)
+    return JSONResponse({"ok": True, "id": create_app(payload)}, status_code=201)
+
+
+@router.put("/admin/api/apps/{app_id}")
+async def api_update_app(app_id: int, request: Request) -> JSONResponse:
+    _guard(request)
+    payload = await _json(request)
+    _require_title(payload)
+    if not update_app(app_id, payload):
+        raise HTTPException(status_code=404, detail="Aplicación no encontrada")
+    return JSONResponse({"ok": True})
+
+
+@router.delete("/admin/api/apps/{app_id}")
+def api_delete_app(app_id: int, request: Request) -> JSONResponse:
+    _guard(request)
+    if not get_app(app_id):
+        raise HTTPException(status_code=404, detail="Aplicación no encontrada")
+    delete_app(app_id)
+    return JSONResponse({"ok": True})
+
+
+# ----------------------------------------------------------------------- blog
+@router.post("/admin/api/posts")
+async def api_create_post(request: Request) -> JSONResponse:
+    _guard(request)
+    payload = await _json(request)
+    _require_title(payload)
+    return JSONResponse({"ok": True, "id": create_post(payload)}, status_code=201)
+
+
+@router.put("/admin/api/posts/{post_id}")
+async def api_update_post(post_id: int, request: Request) -> JSONResponse:
+    _guard(request)
+    payload = await _json(request)
+    _require_title(payload)
+    if not update_post(post_id, payload):
+        raise HTTPException(status_code=404, detail="Publicación no encontrada")
+    return JSONResponse({"ok": True})
+
+
+@router.delete("/admin/api/posts/{post_id}")
+def api_delete_post(post_id: int, request: Request) -> JSONResponse:
+    _guard(request)
+    if not get_post(post_id, include_hidden=True):
+        raise HTTPException(status_code=404, detail="Publicación no encontrada")
+    delete_post(post_id)
+    return JSONResponse({"ok": True})
+
+
+# ------------------------------------------------------------------ contactos
+@router.put("/admin/api/contacts")
+async def api_save_contacts(request: Request) -> JSONResponse:
+    _guard(request)
+    payload = await _json(request)
+    email = str(payload.get("email") or "").strip()
+    if email and ("@" not in email or " " in email):
+        raise HTTPException(status_code=400, detail="El correo no es válido")
+    return JSONResponse({"ok": True, "contacts": save_contacts(payload)})
 
 
 # --------------------------------------------------------------------- upload
@@ -193,8 +254,7 @@ async def api_upload(request: Request, file: UploadFile = File(...)) -> JSONResp
             detail="Formato no soportado. Usa JPG, PNG, WEBP o GIF.",
         )
     data = await file.read()
-    limit = settings.max_upload_mb * 1024 * 1024
-    if len(data) > limit:
+    if len(data) > settings.max_upload_mb * 1024 * 1024:
         raise HTTPException(
             status_code=400,
             detail=f"La imagen supera {settings.max_upload_mb} MB",
@@ -204,21 +264,12 @@ async def api_upload(request: Request, file: UploadFile = File(...)) -> JSONResp
         b"\x89PNG\r\n\x1a\n": ".png",
         b"GIF8": ".gif",
     }
-    if not (data[:4] == b"RIFF" and data[8:12] == b"WEBP") and not any(
-        data.startswith(sig) for sig in signatures
-    ):
+    is_webp = data[:4] == b"RIFF" and data[8:12] == b"WEBP"
+    if not is_webp and not any(data.startswith(sig) for sig in signatures):
         raise HTTPException(status_code=400, detail="El archivo no es una imagen válida")
 
     suffix = ALLOWED_IMAGE_TYPES[content_type]
     filename = f"{uuid.uuid4().hex}{suffix}"
     settings.ensure_dirs()
-    target = Path(settings.upload_dir) / filename
-    target.write_bytes(data)
+    (settings.upload_dir / filename).write_bytes(data)
     return JSONResponse({"ok": True, "url": f"/media/{filename}"})
-
-
-# ---------------------------------------------------------------- estadísticas
-@router.get("/admin/api/stats")
-def api_stats(request: Request, days: int = 14) -> JSONResponse:
-    _guard(request)
-    return JSONResponse(stats_overview(days=days), headers={"Cache-Control": "no-store"})

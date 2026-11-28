@@ -9,32 +9,44 @@ from pathlib import Path
 BASE_DIR = Path(__file__).resolve().parent
 PROJECT_ROOT = BASE_DIR.parent
 
-DEFAULT_PASSWORD_NOTE = "cambiar-esta-clave"
+DEFAULT_PASSWORD = "cambiar-esta-clave"
+ASSET_VERSION = "2.0.0"
 
 
 def _resolve_path(env_name: str, default: str) -> Path:
-    raw = os.getenv(env_name, default)
+    raw = os.getenv(env_name, default).strip() or default
     path = Path(raw).expanduser()
     if not path.is_absolute():
         path = PROJECT_ROOT / path
     return path
 
 
+def _int_env(name: str, default: int) -> int:
+    try:
+        return int(os.getenv(name, str(default)))
+    except (TypeError, ValueError):
+        return default
+
+
 class Settings:
+    """Ajustes del sitio y del panel, resolviendo rutas relativas al proyecto."""
+
     def __init__(self) -> None:
         self.password: str = os.getenv("TECHDEV_PASSWORD", "").strip()
-        self.default_password_in_use: bool = self.password == DEFAULT_PASSWORD_NOTE
+        self.default_password_in_use: bool = self.password == DEFAULT_PASSWORD
         raw_secret = os.getenv("TECHDEV_SESSION_SECRET", "").strip()
         self.session_secret: str = raw_secret or hashlib.sha256(
             f"techdev-session::{self.password or 'sin-clave'}".encode("utf-8")
         ).hexdigest()
         self.db_path: Path = _resolve_path("TECHDEV_DB_PATH", "data/app.db")
         self.upload_dir: Path = _resolve_path("TECHDEV_UPLOAD_DIR", "data/uploads")
-        self.base_url: str = os.getenv("APP_BASE_URL", "http://localhost:8000").rstrip("/")
-        self.session_hours: int = int(os.getenv("TECHDEV_SESSION_HOURS", "12"))
-        self.default_lang: str = "es"
-        self.languages: tuple[str, ...] = ("es", "en")
-        self.max_upload_mb: int = 5
+        self.base_url: str = os.getenv(
+            "APP_BASE_URL", "http://localhost:4300"
+        ).rstrip("/")
+        self.session_hours: int = _int_env("TECHDEV_SESSION_HOURS", 12)
+        self.max_upload_mb: int = _int_env("TECHDEV_MAX_UPLOAD_MB", 5)
+        self.max_images: int = 8
+        self.asset_version: str = ASSET_VERSION
 
     @property
     def admin_ready(self) -> bool:

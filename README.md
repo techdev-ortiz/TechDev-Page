@@ -1,193 +1,154 @@
-# TechDev · Landing de servicios de programación
+# TechDev · Servicios, aplicaciones y blog
 
-Landing page profesional para promocionar servicios de desarrollo de software, con
-panel de administración privado, contenido editable en dos idiomas (ES/EN),
-estadísticas de visitas y despliegue con Docker.
+Webapp de una sola carga para promocionar los servicios de TechDev. Comparte el
+encabezado y la barra de pestañas de **TechDev Deploy**, y carga el contenido por
+AJAX sin recargar el navegador.
 
-- **Sitio público:** `http://localhost:8000/`
-- **Administración:** `http://localhost:8000/admin`
-- **Salud del servicio:** `http://localhost:8000/health`
+- **Sitio público:** `http://localhost:4300/`
+- **Panel:** `http://localhost:4300/admin`
+- **Salud del servicio:** `http://localhost:4300/health`
+
+## Secciones
+
+| Pestaña | Contenido |
+| --- | --- |
+| Servicios | Tarjetas con imagen, título, descripción y enlace de acceso. |
+| Aplicaciones | Fichas con carrusel de imágenes, etiqueta de tipo, título, descripción, precio (admite «Reservado») y botón de contacto. |
+| Blog | Tarjetas con resumen y botón **Ver más**, que abre una ventana desde abajo con carrusel, título y texto completo en Markdown. |
+| Contactos | Teléfono, correo, WhatsApp y Telegram en tarjetas con enlaces directos. |
 
 ## Stack
 
 | Capa | Tecnología |
 | --- | --- |
 | Backend | Python 3.11+ · FastAPI · Uvicorn |
-| Plantillas | Jinja2 (SSR) + hidratación con JavaScript vanilla |
+| Plantillas | Jinja2 para el armazón de la página y el panel |
+| Frontend | JavaScript vanilla (pestañas AJAX, carruseles, modal) + CSS propio |
+| Persistencia | SQLite + carpeta de imágenes subidas |
 | Dependencias | [uv](https://docs.astral.sh/uv/) (`pyproject.toml` + `uv.lock`) |
-| Persistencia | SQLite (archivo montado como volumen Docker) |
-| Frontend | HTML + CSS + JS vanilla (glassmorphism, animaciones, SPA) |
-| Contenedores | Dockerfile multi-stage + docker compose |
+| Pruebas | pytest + httpx |
+| Contenedores | Dockerfile multi-stage + docker compose (puerto 4300) |
 
-## Despliegue paso a paso (Docker)
+## Desarrollo local
 
-1. **Requisitos:** Docker 24+ y Docker Compose v2.
+```bash
+uv sync
+export TECHDEV_PASSWORD=clave-local
+uv run uvicorn app.main:app --reload --host 0.0.0.0 --port 4300
+```
 
-2. **Crea el archivo de entorno** en la raíz del proyecto:
+Si modificas dependencias:
+
+```bash
+uv add <paquete>
+```
+
+## Pruebas
+
+```bash
+uv run pytest
+```
+
+Las pruebas usan una base de datos temporal y cubren la API pública, el panel,
+la autenticación, la subida de imágenes y el conversor Markdown.
+
+## Despliegue con Docker (puerto 4300)
+
+1. Crea el archivo de entorno:
 
    ```bash
    cp .env.example .env
    ```
 
-   Edita `.env` y define al menos:
+2. Define al menos una contraseña segura:
 
    ```env
    TECHDEV_PASSWORD=una-clave-larga-y-segura
-   APP_BASE_URL=https://tudominio.com
+   APP_BASE_URL=https://tu-dominio.com
+   PORT=4300
    ```
 
-   > El panel `/admin` solo acepta la contraseña definida en `TECHDEV_PASSWORD`.
-   > Si no se define, el panel queda bloqueado. `docker-compose.yml` incluye una
-   > contraseña de ejemplo (`cambiar-esta-clave`) para que el contenedor arranque
-   > sin errores; cámbiala antes de publicar.
-
-3. **Levanta el sitio:**
-
-   ```bash
-   docker compose up --build
-   ```
-
-   Para dejarlo corriendo en segundo plano:
+3. Levanta el servicio:
 
    ```bash
    docker compose up --build -d
    docker compose ps
    ```
 
-4. **Abre** `http://localhost:8000/` y verifica el panel en
-   `http://localhost:8000/admin`.
+4. Abre `http://localhost:4300/` y el panel en `http://localhost:4300/admin`.
 
-5. **Detener / reiniciar:**
+El contenedor escucha en el puerto **4300** (`EXPOSE 4300`) y `docker compose`
+lo publica en el mismo puerto salvo que cambies `PORT`. Para publicar el sitio
+con un dominio (por ejemplo, delante de Nginx Proxy Manager) apunta el proxy al
+puerto 4300 del servidor.
 
-   ```bash
-   docker compose down          # detiene (conserva datos)
-   docker compose restart       # reinicia el servicio
-   docker compose logs -f       # logs en vivo
-   ```
-
-El volumen nombrado `techdev_data` guarda la base de datos SQLite y las imágenes
-subidas, por lo que los cambios realizados desde `/admin` sobreviven a reinicios y
-rebuilds (`docker compose down` no borra el volumen; `docker compose down -v` sí).
-
-## Variables de entorno
-
-| Variable | Obligatoria | Por defecto | Descripción |
-| --- | --- | --- | --- |
-| `TECHDEV_PASSWORD` | Sí | `cambiar-esta-clave` (solo en compose) | Contraseña del panel `/admin` |
-| `TECHDEV_SESSION_SECRET` | No | derivado de la contraseña | Secreto para firmar la cookie de sesión. Recomendado en producción |
-| `APP_BASE_URL` | No | `http://localhost:8000` | URL pública usada en canonical, Open Graph, `robots.txt` y `sitemap.xml` |
-| `TECHDEV_DB_PATH` | No | `data/app.db` | Ruta del archivo SQLite (en Docker: `/app/data/app.db`) |
-| `TECHDEV_UPLOAD_DIR` | No | `data/uploads` | Carpeta de imágenes subidas (en Docker: `/app/data/uploads`) |
-| `TECHDEV_SESSION_HOURS` | No | `12` | Duración de la sesión del panel |
-| `PORT` | No | `8000` | Puerto publicado por docker compose |
-
-## Desarrollo local (sin Docker)
-
-```bash
-uv sync                     # crea .venv e instala dependencias desde uv.lock
-export TECHDEV_PASSWORD=clave-local
-uv run uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
-```
-
-Si modificas dependencias:
-
-```bash
-uv add <paquete>            # actualiza pyproject.toml + uv.lock
-```
+El volumen `techdev_data` guarda SQLite y las imágenes subidas, por lo que los
+cambios del panel sobreviven a reinicios y rebuilds (`docker compose down -v`
+sí borra los datos).
 
 ## Panel de administración
 
-`/admin` requiere la contraseña configurada. Una vez dentro:
+`/admin` pide la contraseña de `TECHDEV_PASSWORD`. Dentro puedes:
 
-- **Estadísticas:** visitas totales, visitantes únicos (sin duplicar por cookie),
-  visitas de hoy/7/30 días, clics en WhatsApp, secciones más vistas, origen del
-  tráfico, idioma, dispositivo, actividad reciente y gráfico de 14 días.
-- **Contenido:** todos los textos e imágenes de la landing, agrupados por sección,
-  con campos en español e inglés. Las imágenes se pueden subir desde el panel
-  (JPG/PNG/WEBP/GIF, máximo 5 MB) o indicar una ruta/URL.
-- **Proyectos:** crear, editar, ordenar, ocultar y eliminar proyectos terminados,
-  con imagen y enlace opcional.
+- **Servicios:** crear, editar, ordenar, ocultar y eliminar tarjetas; subir una
+  imagen o indicar una URL; definir el enlace de acceso.
+- **Aplicaciones:** etiqueta de tipo, título, descripción, precio libre
+  («Reservado» incluido), enlace de contacto opcional, hasta 8 imágenes en
+  carrusel y visibilidad.
+- **Blog:** publicar tarjetas con etiqueta, título, hasta 8 imágenes y una
+  descripción en Markdown (negrita, cursiva, monoespaciado, código, listas,
+  citas y enlaces). La tarjeta muestra un resumen; «Ver más» abre la ventana
+  con el texto completo.
+- **Contactos:** teléfono, correo, WhatsApp y Telegram. Los botones de contacto
+  de las aplicaciones usan el WhatsApp configurado con el nombre del producto.
 
-Los cambios se guardan en SQLite (`content` para clave-valor y `projects` para los
-proyectos). El login bloquea temporalmente la IP tras 8 intentos fallidos.
+Las imágenes se validan por tipo y firma de archivo, con un máximo de 5 MB
+(ajustable con `TECHDEV_MAX_UPLOAD_MB`).
 
-## Idiomas
+## API
 
-El sitio se sirve por defecto en español. El selector del encabezado cambia a
-inglés sin recargar la página (obtiene el contenido de `/api/content?lang=en`) y
-guarda la preferencia en una cookie. También se puede forzar con `/?lang=en`
-(útil para SEO y enlaces compartidos).
+| Ruta | Uso |
+| --- | --- |
+| `GET /api/services` | Servicios visibles. |
+| `GET /api/apps` | Aplicaciones visibles con imágenes, precio y enlace de contacto. |
+| `GET /api/blog` | Publicaciones visibles con resumen. |
+| `GET /api/blog/{id}` | Publicación completa con HTML Markdown. |
+| `GET /api/contacts` | Tarjetas de contacto y enlaces directos. |
+| `GET /health` | Estado del servicio. |
+| `GET /media/{archivo}` | Imágenes subidas. |
 
-## SEO
-
-- Renderizado del lado del servidor (Jinja2): título, descripción, keywords,
-  canonical, `hreflang`, Open Graph, Twitter Cards y datos estructurados
-  `ProfessionalService` (JSON-LD) presentes en el HTML inicial.
-- `robots.txt` y `sitemap.xml` generados dinámicamente con `APP_BASE_URL`.
-- Navegación SPA con `history.pushState` y anclas (`/#servicios`, `/#proyectos`,
-  `/#nosotros`, `/#contacto`) para compartir secciones.
+El panel usa `/admin/api/*` con la cookie de sesión firmada.
 
 ## Estructura
 
 ```
 .
 ├── app/
-│   ├── main.py              # FastAPI, middlewares y montaje de routers
-│   ├── config.py            # configuración por variables de entorno
-│   ├── db.py                # esquema SQLite, conexión y seed
-│   ├── content.py           # catálogo de campos editables + valores ES/EN
-│   ├── store.py             # contenido, proyectos y enlaces de WhatsApp
-│   ├── security.py          # login, cookie firmada y anti fuerza bruta
-│   ├── stats.py             # registro y consultas de estadísticas
+│   ├── main.py              # FastAPI, estáticos y cabeceras
+│   ├── config.py            # variables de entorno
+│   ├── db.py                # esquema SQLite
+│   ├── store.py             # servicios, aplicaciones, blog y contactos
+│   ├── seed.py              # contenido inicial de ejemplo
+│   ├── markdown.py          # Markdown seguro para el blog
+│   ├── security.py          # sesión, firma y anti fuerza bruta
 │   ├── routers/
-│   │   ├── public.py        # landing, /api/content, /api/hit, /api/event
-│   │   ├── admin.py         # login, contenido, proyectos, uploads, stats
-│   │   └── seo.py           # robots.txt, sitemap.xml, /media, /health
+│   │   ├── site.py          # webapp y API pública
+│   │   └── admin.py         # login, CRUD y subidas
 │   ├── templates/           # index.html + admin/
-│   └── static/              # css, js e imágenes
+│   └── static/              # css, js, fuentes e imágenes
+├── tests/
 ├── Dockerfile
 ├── docker-compose.yml
 ├── pyproject.toml
 └── uv.lock
 ```
 
-## Persistencia y respaldos
-
-La base de datos es un único archivo SQLite dentro del volumen `techdev_data`.
-
-```bash
-# Copia de seguridad del volumen a un archivo .tar.gz
-docker run --rm -v techdev_data:/data -v "$PWD":/backup alpine \
-  tar czf /backup/techdev-backup.tar.gz -C /data .
-```
-
-Para restaurar, extrae el archivo en un volumen nuevo antes de arrancar el
-servicio. Las imágenes subidas desde el panel viven en `/app/data/uploads`.
-
-## Verificación rápida
-
-```bash
-curl -s http://localhost:8000/ | grep -E '<title>|og:title|description'
-curl -s -o /dev/null -w '%{http_code}\n' http://localhost:8000/robots.txt
-curl -s -o /dev/null -w '%{http_code}\n' http://localhost:8000/sitemap.xml
-curl -s http://localhost:8000/health
-```
-
 ## Seguridad
 
 - Cambia `TECHDEV_PASSWORD` y define `TECHDEV_SESSION_SECRET` antes de publicar.
-- Publica detrás de HTTPS (Nginx, Caddy o Traefik) y pasa las cabeceras
-  `X-Forwarded-*`; el contenedor ya arranca Uvicorn con `--proxy-headers`.
-- El panel envía `X-Frame-Options`, `X-Content-Type-Options`,
-  `Referrer-Policy` y limita la tasa de intentos de login.
-- Las imágenes subidas se validan por tipo MIME y firma de archivo.
-
-## Solución de problemas
-
-- **`/admin` indica que falta la contraseña:** define `TECHDEV_PASSWORD` en `.env`
-  y ejecuta `docker compose up -d --build`.
-- **El panel no guarda cambios:** revisa que el volumen `techdev_data` exista y
-  que el contenedor tenga permisos de escritura en `/app/data`.
-- **Enlaces/canonical con el puerto equivocado:** ajusta `APP_BASE_URL` al dominio
-  real y vuelve a levantar el servicio.
-- **Puerto 8000 ocupado:** cambia `PORT=8080` en `.env`.
+- Publica detrás de HTTPS y pasa las cabeceras `X-Forwarded-*`; Uvicorn arranca
+  con `--proxy-headers`.
+- El panel limita los intentos de acceso, usa cookie `HttpOnly`/`SameSite=Lax`
+  y rechaza escrituras desde otros orígenes.
+- El Markdown del blog escapa todo el HTML y solo permite enlaces `http`,
+  `https`, `mailto` y `tel`.

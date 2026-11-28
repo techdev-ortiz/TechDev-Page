@@ -1,1 +1,1 @@
-"""TechDev landing page + admin panel."""
+"""TechDev · webapp de servicios, aplicaciones y blog."""

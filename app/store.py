@@ -1,174 +1,559 @@
-"""Acceso a contenido y proyectos (con valores por defecto como respaldo)."""
+"""Contenido editable de TechDev: servicios, aplicaciones, blog y contactos."""
 
 from __future__ import annotations
 
+import re
 import sqlite3
 from urllib.parse import quote_plus
 
-from .content import DEFAULTS
-from .db import get_conn
+from .db import get_conn, utcnow
+from .markdown import plain_text, render_markdown
+from .seed import DEFAULT_APPS, DEFAULT_CONTACTS, DEFAULT_POSTS, DEFAULT_SERVICES
+
+CONTACT_KEYS = ("phone", "email", "whatsapp", "telegram")
+CONTACT_LABELS = {
+    "phone": "Teléfono",
+    "email": "Correo",
+    "whatsapp": "WhatsApp",
+    "telegram": "Telegram",
+}
+CONTACT_HINTS = {
+    "phone": "Llámanos y hablamos de tu idea.",
+    "email": "Cuéntanos qué necesitas por escrito.",
+    "whatsapp": "La vía más rápida para empezar.",
+    "telegram": "Escríbenos y te respondemos pronto.",
+}
+CONTACT_ACTIONS = {
+    "phone": "Llamar",
+    "email": "Escribir",
+    "whatsapp": "Abrir chat",
+    "telegram": "Abrir chat",
+}
 
 
-def get_content_map(lang: str) -> dict[str, str]:
-    """Devuelve key -> texto en el idioma pedido, con fallback al español."""
-    lang = lang if lang in ("es", "en") else "es"
-    with get_conn() as conn:
-        rows = conn.execute("SELECT key, value_es, value_en FROM content").fetchall()
-    db = {row["key"]: row for row in rows}
-    result: dict[str, str] = {}
-    for key, (default_es, default_en) in DEFAULTS.items():
-        row = db.get(key)
-        if row is None:
-            result[key] = default_en if lang == "en" else default_es
-            continue
-        primary = row[f"value_{lang}"] or ""
-        if not primary:
-            primary = row["value_en"] if lang == "en" else row["value_es"]
-        if not primary:
-            primary = default_en if lang == "en" else default_es
-        result[key] = primary
+# --------------------------------------------------------------------- utils
+def _text(value: object, limit: int) -> str:
+    return str(value or "").strip()[:limit]
+
+
+def _sort_order(value: object) -> int:
+    try:
+        return int(value)  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return 0
+
+
+def _visible(value: object) -> int:
+    return 1 if value else 0
+
+
+def _clean_image(value: object) -> str:
+    url = _text(value, 800)
+    if not url:
+        return ""
+    if url.startswith(("/media/", "/static/", "http://", "https://")):
+        return url
+    return ""
+
+
+def _clean_link(value: object) -> str:
+    url = _text(value, 800)
+    if not url:
+        return ""
+    if url.startswith(("#", "/")) and not url.startswith("//"):
+        return url
+    if url.startswith(("http://", "https://", "mailto:", "tel:")):
+        return url
+    return ""
+
+
+def _clean_images(value: object, limit: int = 8) -> list[str]:
+    if isinstance(value, str):
+        value = [value]
+    if not isinstance(value, (list, tuple)):
+        return []
+    result: list[str] = []
+    for raw in value:
+        url = _clean_image(raw)
+        if url and url not in result:
+            result.append(url)
+        if len(result) >= limit:
+            break
     return result
 
 
-def get_all_content() -> dict[str, dict[str, str]]:
+def _images_map(scope: str, ids: list[int]) -> dict[int, list[str]]:
+    if not ids:
+        return {}
+    placeholders = ",".join("?" for _ in ids)
     with get_conn() as conn:
-        rows = conn.execute("SELECT key, value_es, value_en FROM content").fetchall()
-    data = {
-        row["key"]: {"es": row["value_es"], "en": row["value_en"]} for row in rows
-    }
-    # Cualquier campo nuevo del catálogo aparece aunque la base sea anterior.
-    for key, (default_es, default_en) in DEFAULTS.items():
-        data.setdefault(key, {"es": default_es, "en": default_en})
-    return data
-
-
-def save_content(payload: dict[str, dict[str, str]]) -> int:
-    updated = 0
-    with get_conn() as conn:
-        for key, values in payload.items():
-            if key not in DEFAULTS or not isinstance(values, dict):
-                continue
-            es = str(values.get("es", ""))[:8000]
-            en = str(values.get("en", ""))[:8000]
-            conn.execute(
-                """INSERT INTO content (key, value_es, value_en, updated_at)
-                   VALUES (?, ?, ?, datetime('now'))
-                   ON CONFLICT(key) DO UPDATE SET
-                       value_es = excluded.value_es,
-                       value_en = excluded.value_en,
-                       updated_at = excluded.updated_at""",
-                (key, es, en),
-            )
-            updated += 1
-    return updated
-
-
-def list_projects(lang: str = "es", include_hidden: bool = False) -> list[dict]:
-    lang = lang if lang in ("es", "en") else "es"
-    query = "SELECT * FROM projects"
-    if not include_hidden:
-        query += " WHERE visible = 1"
-    query += " ORDER BY sort_order ASC, id DESC"
-    with get_conn() as conn:
-        rows = conn.execute(query).fetchall()
-    projects = []
+        rows = conn.execute(
+            f"""SELECT owner_id, url FROM images
+                WHERE scope = ? AND owner_id IN ({placeholders})
+                ORDER BY sort_order ASC, id ASC""",
+            (scope, *ids),
+        ).fetchall()
+    result: dict[int, list[str]] = {item_id: [] for item_id in ids}
     for row in rows:
-        projects.append(
+        result[row["owner_id"]].append(row["url"])
+    return result
+
+
+def _replace_images(
+    conn: sqlite3.Connection, scope: str, owner_id: int, urls: list[str]
+) -> None:
+    conn.execute(
+        "DELETE FROM images WHERE scope = ? AND owner_id = ?", (scope, owner_id)
+    )
+    if urls:
+        conn.executemany(
+            "INSERT INTO images (scope, owner_id, url, sort_order) VALUES (?, ?, ?, ?)",
+            [(scope, owner_id, url, index) for index, url in enumerate(urls)],
+        )
+
+
+# ------------------------------------------------------------------ contactos
+def _contact_href(key: str, value: str) -> str:
+    value = value.strip()
+    if not value:
+        return ""
+    if key == "phone":
+        digits = re.sub(r"[^\d+]", "", value)
+        return f"tel:{digits}" if digits else ""
+    if key == "email":
+        return f"mailto:{value}"
+    if key == "whatsapp":
+        digits = re.sub(r"\D", "", value)
+        return f"https://wa.me/{digits}" if digits else ""
+    if key == "telegram":
+        handle = value.lstrip("@").strip()
+        handle = re.sub(r"^https?://t\.me/", "", handle, flags=re.IGNORECASE)
+        return f"https://t.me/{handle}" if handle else ""
+    return ""
+
+
+def get_contacts_raw() -> dict[str, str]:
+    with get_conn() as conn:
+        rows = conn.execute("SELECT key, value FROM settings").fetchall()
+    stored = {row["key"]: row["value"] for row in rows}
+    return {
+        key: stored.get(f"contact.{key}", DEFAULT_CONTACTS.get(key, ""))
+        for key in CONTACT_KEYS
+    }
+
+
+def save_contacts(values: dict[str, object]) -> dict[str, str]:
+    cleaned = {
+        key: _text(values.get(key), 120) for key in CONTACT_KEYS
+    }
+    with get_conn() as conn:
+        for key, value in cleaned.items():
+            conn.execute(
+                """INSERT INTO settings (key, value) VALUES (?, ?)
+                   ON CONFLICT(key) DO UPDATE SET value = excluded.value""",
+                (f"contact.{key}", value),
+            )
+    return get_contacts_raw()
+
+
+def contact_cards() -> list[dict]:
+    raw = get_contacts_raw()
+    cards = []
+    for key in CONTACT_KEYS:
+        value = raw[key]
+        cards.append(
             {
-                "id": row["id"],
-                "title": row[f"title_{lang}"] or row["title_es"],
-                "description": row[f"description_{lang}"] or row["description_es"],
-                "title_es": row["title_es"],
-                "title_en": row["title_en"],
-                "description_es": row["description_es"],
-                "description_en": row["description_en"],
-                "tags": [tag.strip() for tag in (row["tags"] or "").split(",") if tag.strip()],
-                "tags_raw": row["tags"],
-                "image_url": row["image_url"],
-                "link_url": row["link_url"],
-                "visible": bool(row["visible"]),
-                "sort_order": row["sort_order"],
-                "created_at": row["created_at"],
+                "key": key,
+                "label": CONTACT_LABELS[key],
+                "hint": CONTACT_HINTS[key],
+                "action": CONTACT_ACTIONS[key],
+                "value": value or "Sin definir",
+                "href": _contact_href(key, value),
+                "external": key in ("whatsapp", "telegram"),
             }
         )
-    return projects
+    return cards
 
 
-def get_project(project_id: int) -> dict | None:
+def whatsapp_href(number: str | None = None, message: str = "") -> str:
+    if number is None:
+        number = get_contacts_raw()["whatsapp"]
+    digits = re.sub(r"\D", "", number or "")
+    if not digits:
+        return ""
+    href = f"https://wa.me/{digits}"
+    if message:
+        href += f"?text={quote_plus(message)}"
+    return href
+
+
+# ------------------------------------------------------------------ servicios
+def list_services(include_hidden: bool = False) -> list[dict]:
+    query = "SELECT * FROM services"
+    if not include_hidden:
+        query += " WHERE visible = 1"
+    query += " ORDER BY sort_order ASC, id ASC"
     with get_conn() as conn:
-        row = conn.execute("SELECT * FROM projects WHERE id = ?", (project_id,)).fetchone()
-    if row is None:
-        return None
-    return {key: row[key] for key in row.keys()}
+        rows = conn.execute(query).fetchall()
+    return [
+        {
+            "id": row["id"],
+            "title": row["title"],
+            "description": row["description"],
+            "image_url": row["image_url"],
+            "link_url": row["link_url"],
+            "link_label": row["link_label"] or "Ver más",
+            "visible": bool(row["visible"]),
+            "sort_order": row["sort_order"],
+        }
+        for row in rows
+    ]
 
 
-def _project_values(data: dict) -> tuple:
-    def text(field: str) -> str:
-        return str(data.get(field) or "").strip()[:4000]
-
-    try:
-        sort_order = int(data.get("sort_order") or 0)
-    except (TypeError, ValueError):
-        sort_order = 0
-    return (
-        text("title_es"),
-        text("title_en") or text("title_es"),
-        text("description_es"),
-        text("description_en") or text("description_es"),
-        text("tags")[:400],
-        text("image_url")[:600],
-        text("link_url")[:600],
-        sort_order,
-        1 if data.get("visible", True) else 0,
-    )
+def get_service(service_id: int) -> dict | None:
+    with get_conn() as conn:
+        row = conn.execute(
+            "SELECT * FROM services WHERE id = ?", (service_id,)
+        ).fetchone()
+    return dict(row) if row else None
 
 
-def create_project(data: dict) -> int:
-    values = _project_values(data)
+def create_service(data: dict) -> int:
     with get_conn() as conn:
         cursor = conn.execute(
-            """INSERT INTO projects
-               (title_es, title_en, description_es, description_en, tags, image_url,
-                link_url, sort_order, visible)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-            values,
+            """INSERT INTO services
+               (title, description, image_url, link_url, link_label, sort_order,
+                visible, created_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+            (
+                _text(data.get("title"), 120),
+                _text(data.get("description"), 1200),
+                _clean_image(data.get("image_url")),
+                _clean_link(data.get("link_url")),
+                _text(data.get("link_label"), 60),
+                _sort_order(data.get("sort_order")),
+                _visible(data.get("visible", True)),
+                utcnow(),
+            ),
         )
         return int(cursor.lastrowid)
 
 
-def update_project(project_id: int, data: dict) -> bool:
-    values = _project_values(data)
+def update_service(service_id: int, data: dict) -> bool:
+    if not get_service(service_id):
+        return False
     with get_conn() as conn:
         cursor = conn.execute(
-            """UPDATE projects SET
-                 title_es = ?, title_en = ?, description_es = ?, description_en = ?,
-                 tags = ?, image_url = ?, link_url = ?, sort_order = ?, visible = ?
+            """UPDATE services SET
+                 title = ?, description = ?, image_url = ?, link_url = ?,
+                 link_label = ?, sort_order = ?, visible = ?
                WHERE id = ?""",
-            (*values, project_id),
+            (
+                _text(data.get("title"), 120),
+                _text(data.get("description"), 1200),
+                _clean_image(data.get("image_url")),
+                _clean_link(data.get("link_url")),
+                _text(data.get("link_label"), 60),
+                _sort_order(data.get("sort_order")),
+                _visible(data.get("visible", True)),
+                service_id,
+            ),
         )
         return cursor.rowcount > 0
 
 
-def delete_project(project_id: int) -> bool:
+def delete_service(service_id: int) -> bool:
     with get_conn() as conn:
-        cursor = conn.execute("DELETE FROM projects WHERE id = ?", (project_id,))
+        cursor = conn.execute("DELETE FROM services WHERE id = ?", (service_id,))
         return cursor.rowcount > 0
 
 
-def whatsapp_link(number: str, message: str) -> str:
-    digits = "".join(ch for ch in number if ch.isdigit())
-    if not digits:
-        return "#contacto"
-    base = f"https://wa.me/{digits}"
-    if message:
-        base += f"?text={quote_plus(message)}"
-    return base
+# --------------------------------------------------------------- aplicaciones
+def list_apps(include_hidden: bool = False) -> list[dict]:
+    query = "SELECT * FROM apps"
+    if not include_hidden:
+        query += " WHERE visible = 1"
+    query += " ORDER BY sort_order ASC, id ASC"
+    with get_conn() as conn:
+        rows = conn.execute(query).fetchall()
+    ids = [row["id"] for row in rows]
+    images = _images_map("app", ids)
+    whatsapp = get_contacts_raw()["whatsapp"]
+    items = []
+    for row in rows:
+        override = _text(row["contact_url"], 800)
+        href = override or whatsapp_href(
+            whatsapp, f"Hola TechDev, me interesa «{row['title']}»."
+        )
+        items.append(
+            {
+                "id": row["id"],
+                "tag": row["tag"],
+                "title": row["title"],
+                "description": row["description"],
+                "price": row["price"],
+                "contact_url": override,
+                "contact_href": href or "#contactos",
+                "contact_external": href.startswith(("http://", "https://")),
+                "images": images.get(row["id"], []),
+                "visible": bool(row["visible"]),
+                "sort_order": row["sort_order"],
+            }
+        )
+    return items
 
 
-def db_is_healthy() -> bool:
-    try:
-        with get_conn() as conn:
-            conn.execute("SELECT 1").fetchone()
-        return True
-    except sqlite3.Error:
+def get_app(app_id: int) -> dict | None:
+    with get_conn() as conn:
+        row = conn.execute("SELECT * FROM apps WHERE id = ?", (app_id,)).fetchone()
+    if not row:
+        return None
+    item = dict(row)
+    item["images"] = _images_map("app", [app_id]).get(app_id, [])
+    return item
+
+
+def create_app(data: dict) -> int:
+    images = _clean_images(data.get("images"))
+    with get_conn() as conn:
+        cursor = conn.execute(
+            """INSERT INTO apps
+               (tag, title, description, price, contact_url, sort_order, visible,
+                created_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+            (
+                _text(data.get("tag"), 60),
+                _text(data.get("title"), 120),
+                _text(data.get("description"), 1200),
+                _text(data.get("price"), 60),
+                _clean_image(data.get("contact_url")),
+                _sort_order(data.get("sort_order")),
+                _visible(data.get("visible", True)),
+                utcnow(),
+            ),
+        )
+        app_id = int(cursor.lastrowid)
+        _replace_images(conn, "app", app_id, images)
+        return app_id
+
+
+def update_app(app_id: int, data: dict) -> bool:
+    if not get_app(app_id):
         return False
+    images = _clean_images(data.get("images"))
+    with get_conn() as conn:
+        cursor = conn.execute(
+            """UPDATE apps SET
+                 tag = ?, title = ?, description = ?, price = ?, contact_url = ?,
+                 sort_order = ?, visible = ?
+               WHERE id = ?""",
+            (
+                _text(data.get("tag"), 60),
+                _text(data.get("title"), 120),
+                _text(data.get("description"), 1200),
+                _text(data.get("price"), 60),
+                _clean_image(data.get("contact_url")),
+                _sort_order(data.get("sort_order")),
+                _visible(data.get("visible", True)),
+                app_id,
+            ),
+        )
+        _replace_images(conn, "app", app_id, images)
+        return cursor.rowcount > 0
+
+
+def delete_app(app_id: int) -> bool:
+    with get_conn() as conn:
+        conn.execute("DELETE FROM images WHERE scope = 'app' AND owner_id = ?", (app_id,))
+        cursor = conn.execute("DELETE FROM apps WHERE id = ?", (app_id,))
+        return cursor.rowcount > 0
+
+
+# ----------------------------------------------------------------------- blog
+def list_posts(include_hidden: bool = False) -> list[dict]:
+    query = "SELECT * FROM posts"
+    if not include_hidden:
+        query += " WHERE visible = 1"
+    query += " ORDER BY sort_order ASC, id ASC"
+    with get_conn() as conn:
+        rows = conn.execute(query).fetchall()
+    ids = [row["id"] for row in rows]
+    images = _images_map("post", ids)
+    return [
+        {
+            "id": row["id"],
+            "tag": row["tag"],
+            "title": row["title"],
+            "markdown": row["markdown"],
+            "excerpt": plain_text(row["markdown"], 190),
+            "images": images.get(row["id"], []),
+            "visible": bool(row["visible"]),
+            "sort_order": row["sort_order"],
+            "created_at": row["created_at"],
+        }
+        for row in rows
+    ]
+
+
+def public_posts() -> list[dict]:
+    """Listado del blog sin el Markdown completo: la tarjeta solo usa el resumen."""
+    return [
+        {key: post[key] for key in ("id", "tag", "title", "excerpt", "images")}
+        for post in list_posts()
+    ]
+
+
+def get_post(post_id: int, include_hidden: bool = False) -> dict | None:
+    query = "SELECT * FROM posts WHERE id = ?"
+    params: tuple = (post_id,)
+    if not include_hidden:
+        query += " AND visible = 1"
+    with get_conn() as conn:
+        row = conn.execute(query, params).fetchone()
+    if not row:
+        return None
+    images = _images_map("post", [post_id]).get(post_id, [])
+    return {
+        "id": row["id"],
+        "tag": row["tag"],
+        "title": row["title"],
+        "markdown": row["markdown"],
+        "html": render_markdown(row["markdown"]),
+        "excerpt": plain_text(row["markdown"], 190),
+        "images": images,
+        "visible": bool(row["visible"]),
+        "sort_order": row["sort_order"],
+        "created_at": row["created_at"],
+    }
+
+
+def create_post(data: dict) -> int:
+    images = _clean_images(data.get("images"))
+    with get_conn() as conn:
+        cursor = conn.execute(
+            """INSERT INTO posts
+               (tag, title, markdown, sort_order, visible, created_at)
+               VALUES (?, ?, ?, ?, ?, ?)""",
+            (
+                _text(data.get("tag"), 60),
+                _text(data.get("title"), 120),
+                _text(data.get("markdown"), 20000),
+                _sort_order(data.get("sort_order")),
+                _visible(data.get("visible", True)),
+                utcnow(),
+            ),
+        )
+        post_id = int(cursor.lastrowid)
+        _replace_images(conn, "post", post_id, images)
+        return post_id
+
+
+def update_post(post_id: int, data: dict) -> bool:
+    if not get_post(post_id, include_hidden=True):
+        return False
+    images = _clean_images(data.get("images"))
+    with get_conn() as conn:
+        cursor = conn.execute(
+            """UPDATE posts SET
+                 tag = ?, title = ?, markdown = ?, sort_order = ?, visible = ?
+               WHERE id = ?""",
+            (
+                _text(data.get("tag"), 60),
+                _text(data.get("title"), 120),
+                _text(data.get("markdown"), 20000),
+                _sort_order(data.get("sort_order")),
+                _visible(data.get("visible", True)),
+                post_id,
+            ),
+        )
+        _replace_images(conn, "post", post_id, images)
+        return cursor.rowcount > 0
+
+
+def delete_post(post_id: int) -> bool:
+    with get_conn() as conn:
+        conn.execute(
+            "DELETE FROM images WHERE scope = 'post' AND owner_id = ?", (post_id,)
+        )
+        cursor = conn.execute("DELETE FROM posts WHERE id = ?", (post_id,))
+        return cursor.rowcount > 0
+
+
+# ------------------------------------------------------------ datos del panel
+def admin_data() -> dict:
+    return {
+        "services": list_services(include_hidden=True),
+        "apps": list_apps(include_hidden=True),
+        "posts": list_posts(include_hidden=True),
+        "contacts": get_contacts_raw(),
+    }
+
+
+def seed_defaults() -> None:
+    """Siembra contenido de ejemplo solo cuando cada sección está vacía."""
+    with get_conn() as conn:
+        if conn.execute("SELECT COUNT(*) FROM services").fetchone()[0] == 0:
+            conn.executemany(
+                """INSERT INTO services
+                   (title, description, image_url, link_url, link_label, sort_order,
+                    visible, created_at)
+                   VALUES (?, ?, ?, ?, ?, ?, 1, ?)""",
+                [
+                    (
+                        item["title"],
+                        item["description"],
+                        item["image_url"],
+                        item["link_url"],
+                        item["link_label"],
+                        item["sort_order"],
+                        utcnow(),
+                    )
+                    for item in DEFAULT_SERVICES
+                ],
+            )
+
+        if conn.execute("SELECT COUNT(*) FROM apps").fetchone()[0] == 0:
+            conn.executemany(
+                """INSERT INTO apps
+                   (tag, title, description, price, contact_url, sort_order, visible,
+                    created_at)
+                   VALUES (?, ?, ?, ?, ?, ?, 1, ?)""",
+                [
+                    (
+                        item["tag"],
+                        item["title"],
+                        item["description"],
+                        item["price"],
+                        item["contact_url"],
+                        item["sort_order"],
+                        utcnow(),
+                    )
+                    for item in DEFAULT_APPS
+                ],
+            )
+
+        if conn.execute("SELECT COUNT(*) FROM posts").fetchone()[0] == 0:
+            conn.executemany(
+                """INSERT INTO posts
+                   (tag, title, markdown, sort_order, visible, created_at)
+                   VALUES (?, ?, ?, ?, 1, ?)""",
+                [
+                    (
+                        item["tag"],
+                        item["title"],
+                        item["markdown"],
+                        item["sort_order"],
+                        utcnow(),
+                    )
+                    for item in DEFAULT_POSTS
+                ],
+            )
+
+        existing = {row["key"] for row in conn.execute("SELECT key FROM settings")}
+        for key, value in DEFAULT_CONTACTS.items():
+            setting_key = f"contact.{key}"
+            if setting_key not in existing:
+                conn.execute(
+                    "INSERT INTO settings (key, value) VALUES (?, ?)",
+                    (setting_key, value),
+                )

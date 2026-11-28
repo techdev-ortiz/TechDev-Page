@@ -1,561 +1,644 @@
 /* ============================================================================
-   TechDev · Panel de administración
+   TechDev · panel de administración
+   Todo se guarda por AJAX; no se pierde el contexto al editar.
    ========================================================================== */
 (() => {
   "use strict";
 
-  const dataNode = document.getElementById("admin-data");
-  if (!dataNode) return;
-
-  const bootstrap = JSON.parse(dataNode.textContent || "{}");
-  const sections = bootstrap.sections || [];
-  let contentState = bootstrap.content || {};
-  let projectsState = bootstrap.projects || [];
-  let statsState = bootstrap.stats || {};
-
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
-
-  const numberFormat = new Intl.NumberFormat("es-MX");
-  const SECTION_NAMES = {
-    inicio: "Inicio",
-    servicios: "Servicios",
-    proyectos: "Proyectos",
-    nosotros: "Nosotros",
-    contacto: "Contacto",
-  };
-  const LANG_NAMES = { es: "Español", en: "Inglés" };
-  const DEVICE_NAMES = { desktop: "Escritorio", mobile: "Móvil / tablet" };
-
-  const escapeHtml = (value) =>
-    String(value ?? "").replace(/[&<>"']/g, (char) => {
-      const map = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
-      return map[char];
-    });
-
-  const toastNode = $("#admin-toast");
-  let toastTimer = null;
-  const toast = (message, isError = false) => {
-    if (!toastNode) return;
-    toastNode.textContent = message;
-    toastNode.classList.toggle("is-error", Boolean(isError));
-    toastNode.classList.add("is-visible");
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => toastNode.classList.remove("is-visible"), 3200);
+  const el = (tag, className = "") => {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    return node;
   };
 
-  async function api(url, { method = "GET", body = null } = {}) {
+  const state = { services: [], apps: [], posts: [], contacts: {} };
+  const editing = { service: null, app: null, post: null };
+  const TABS = ["servicios", "aplicaciones", "blog", "contactos"];
+
+  /* --------------------------------------------------------------- utilidades */
+  const toast = document.getElementById("toast");
+  let toastTimer = 0;
+  const showToast = (message) => {
+    if (!toast) return;
+    toast.textContent = message;
+    toast.classList.add("is-visible");
+    window.clearTimeout(toastTimer);
+    toastTimer = window.setTimeout(() => toast.classList.remove("is-visible"), 3000);
+  };
+
+  async function request(url, { method = "GET", body } = {}) {
     const options = {
       method,
       credentials: "same-origin",
       headers: { Accept: "application/json" },
     };
-    if (body !== null) {
+    if (body !== undefined) {
       options.headers["Content-Type"] = "application/json";
       options.body = JSON.stringify(body);
     }
     const response = await fetch(url, options);
     if (response.status === 401) {
       window.location.href = "/admin/login";
-      throw new Error("Sesión expirada");
+      throw new Error("La sesión caducó.");
     }
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(data.detail || "Ocurrió un error inesperado");
-    return data;
-  }
-
-  async function uploadImage(file) {
-    const form = new FormData();
-    form.append("file", file);
-    const response = await fetch("/admin/api/upload", {
-      method: "POST",
-      body: form,
-      credentials: "same-origin",
-      headers: { Accept: "application/json" },
-    });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(data.detail || "No se pudo subir la imagen");
-    return data.url;
-  }
-
-  /* ------------------------------------------------------------------- tabs */
-  const tabs = $$(".admin-tab");
-  const switchTab = (name) => {
-    tabs.forEach((tab) => {
-      const active = tab.dataset.tab === name;
-      tab.classList.toggle("is-active", active);
-      tab.setAttribute("aria-selected", String(active));
-    });
-    $$(".admin-panel").forEach((panel) => {
-      const active = panel.id === `panel-${name}`;
-      panel.classList.toggle("is-active", active);
-      panel.hidden = !active;
-    });
-  };
-  tabs.forEach((tab) => tab.addEventListener("click", () => switchTab(tab.dataset.tab)));
-
-  /* ------------------------------------------------------------------ stats */
-  function meterList(items, labelFn) {
-    if (!items || !items.length) return '<li class="empty-note">Sin datos todavía.</li>';
-    const max = Math.max(...items.map((item) => item.value || 0), 1);
-    return items
-      .map((item) => {
-        const percent = Math.round(((item.value || 0) / max) * 100);
-        return `<li><span title="${escapeHtml(labelFn(item))}">${escapeHtml(labelFn(item))}</span>
-          <span class="meter"><i style="width:${percent}%"></i></span>
-          <b>${numberFormat.format(item.value || 0)}</b></li>`;
-      })
-      .join("");
-  }
-
-  function renderStats(stats) {
-    statsState = stats;
-    const totals = stats.totals || {};
-    const cards = [
-      { label: "Visitas totales", value: totals.pageviews, hint: `${totals.avg_views_per_visitor ?? 0} vistas por visitante` },
-      { label: "Visitantes únicos", value: totals.unique_visitors, hint: "sin duplicados por cookie" },
-      { label: "Visitas hoy", value: totals.views_today, hint: `${totals.visitors_today ?? 0} visitantes nuevos` },
-      { label: "Últimos 7 días", value: totals.views_7d, hint: `${totals.visitors_7d ?? 0} visitantes nuevos` },
-      { label: "Últimos 30 días", value: totals.views_30d, hint: `${totals.visitors_30d ?? 0} visitantes nuevos` },
-      { label: "Clics en WhatsApp", value: totals.whatsapp_clicks, hint: "desde toda la landing" },
-      { label: "Proyectos", value: totals.projects, hint: `${totals.projects_visible ?? 0} visibles` },
-      { label: "Campos editables", value: totals.editable_fields, hint: "textos e imágenes" },
-    ];
-    const cardsNode = $("#stats-cards");
-    if (cardsNode) {
-      cardsNode.innerHTML = cards
-        .map(
-          (card) => `<article class="stat-tile">
-            <p class="stat-tile__label">${escapeHtml(card.label)}</p>
-            <p class="stat-tile__value">${numberFormat.format(card.value || 0)}</p>
-            <p class="stat-tile__hint">${escapeHtml(card.hint)}</p>
-          </article>`
-        )
-        .join("");
-    }
-
-    const chartNode = $("#stats-chart");
-    if (chartNode) {
-      const daily = stats.daily || [];
-      const peak = Math.max(stats.daily_peak || 0, 1);
-      chartNode.innerHTML = daily
-        .map((day) => {
-          const percent = Math.max(2, Math.round(((day.views || 0) / peak) * 100));
-          return `<div class="bar-col">
-            <div class="bar" style="height:${percent}%" title="${escapeHtml(day.date)} · ${day.views} visitas · ${day.visitors} nuevos"></div>
-            <span>${escapeHtml(day.label)}</span>
-          </div>`;
-        })
-        .join("");
-    }
-
-    const sectionItems = Object.entries(stats.sections || {}).map(([key, value]) => ({
-      key,
-      value,
-    }));
-    const sectionsNode = $("#stats-sections");
-    if (sectionsNode) {
-      sectionsNode.innerHTML = meterList(sectionItems, (item) => SECTION_NAMES[item.key] || item.key);
-    }
-
-    const referrerItems = (stats.referrers || []).map((item) => ({
-      key: item.source,
-      value: item.total,
-    }));
-    const referrersNode = $("#stats-referrers");
-    if (referrersNode) {
-      referrersNode.innerHTML = meterList(referrerItems, (item) => item.key || "directo");
-    }
-
-    const languagesNode = $("#stats-languages");
-    if (languagesNode) {
-      languagesNode.innerHTML = meterList(
-        (stats.languages || []).map((item) => ({ key: item.lang, value: item.total })),
-        (item) => LANG_NAMES[item.key] || item.key
-      );
-    }
-
-    const devicesNode = $("#stats-devices");
-    if (devicesNode) {
-      devicesNode.innerHTML = meterList(
-        (stats.devices || []).map((item) => ({ key: item.device, value: item.total })),
-        (item) => DEVICE_NAMES[item.key] || item.key
-      );
-    }
-
-    const recentNode = $("#stats-recent");
-    if (recentNode) {
-      const recent = stats.recent || [];
-      recentNode.innerHTML = recent.length
-        ? recent
-            .map(
-              (row) => `<tr>
-                <td>${escapeHtml(row.visitor)}</td>
-                <td>${escapeHtml(row.path)}</td>
-                <td>${escapeHtml(LANG_NAMES[row.lang] || row.lang || "—")}</td>
-                <td>${escapeHtml(row.when)}</td>
-              </tr>`
-            )
-            .join("")
-        : '<tr><td colspan="4" class="empty-note">Todavía no hay visitas registradas.</td></tr>';
-    }
-
-    const updatedNode = $("#stats-updated");
-    if (updatedNode) updatedNode.textContent = `Actualizado: ${stats.generated_at || "—"}`;
-  }
-
-  $("#stats-refresh")?.addEventListener("click", async (event) => {
-    const button = event.currentTarget;
-    button.disabled = true;
-    button.textContent = "Actualizando…";
+    let payload = null;
     try {
-      const stats = await api("/admin/api/stats?days=14");
-      renderStats(stats);
-      toast("Estadísticas actualizadas");
+      payload = await response.json();
     } catch (error) {
-      toast(error.message, true);
-    } finally {
-      button.disabled = false;
-      button.textContent = "Actualizar datos";
+      payload = null;
     }
-  });
-
-  /* ---------------------------------------------------------------- content */
-  const contentNode = $("#content-sections");
-  const dirtyNode = $("#content-dirty");
-  let dirty = false;
-
-  const setDirty = (value) => {
-    dirty = value;
-    if (dirtyNode) dirtyNode.hidden = !value;
-  };
-
-  const previewMarkup = (url) =>
-    url
-      ? `<img src="${escapeHtml(url)}" alt="Vista previa">`
-      : "<span>Sin imagen</span>";
-
-  const fieldMarkup = (key, label, type) => {
-    const values = contentState[key] || { es: "", en: "" };
-    const es = values.es || "";
-    const en = values.en || "";
-
-    if (type === "image") {
-      return `<div class="field field--full">
-        <span class="field__label">${escapeHtml(label)}</span>
-        <div class="image-field">
-          <div class="image-field__preview" data-preview="${escapeHtml(key)}">${previewMarkup(es)}</div>
-          <div class="image-field__controls">
-            <input class="admin-input" type="text" data-content-key="${escapeHtml(key)}" data-content-lang="es"
-                   value="${escapeHtml(es)}" placeholder="/static/img/hero.jpg">
-            <label class="admin-btn admin-btn--ghost admin-btn--small">
-              Subir imagen
-              <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" data-upload="${escapeHtml(key)}" hidden>
-            </label>
-            <small class="field__hint">JPG, PNG, WEBP o GIF · se usa en ambos idiomas · máx. 5 MB</small>
-          </div>
-        </div>
-      </div>`;
+    if (!response.ok) {
+      throw new Error((payload && payload.detail) || "No se pudo completar la operación.");
     }
-
-    const input = (lang, value) =>
-      type === "textarea"
-        ? `<textarea class="admin-input" rows="3" data-content-key="${escapeHtml(key)}" data-content-lang="${lang}">${escapeHtml(value)}</textarea>`
-        : `<input class="admin-input" type="text" data-content-key="${escapeHtml(key)}" data-content-lang="${lang}" value="${escapeHtml(value)}">`;
-
-    return `<div class="field">
-      <span class="field__label">${escapeHtml(label)}</span>
-      <div class="field__langs">
-        <div class="field__lang"><span>ES</span>${input("es", es)}</div>
-        <div class="field__lang"><span>EN</span>${input("en", en)}</div>
-      </div>
-    </div>`;
-  };
-
-  function renderContent() {
-    if (!contentNode) return;
-    const openTitles = new Set(
-      $$("details[open]", contentNode).map((node) => node.dataset.section)
-    );
-    contentNode.innerHTML = sections
-      .map(
-        (section, index) => `<details class="content-section admin-card" data-section="${escapeHtml(section.id)}" ${index === 0 || openTitles.has(section.id) ? "open" : ""}>
-          <summary>
-            <span class="content-section__title">${escapeHtml(section.title)}</span>
-            <span class="content-section__hint">${escapeHtml(section.description || "")}</span>
-          </summary>
-          <div class="field-grid">
-            ${section.fields.map(([key, label, type]) => fieldMarkup(key, label, type)).join("")}
-          </div>
-        </details>`
-      )
-      .join("");
+    return payload || {};
   }
 
-  const updatePreview = (key, url) => {
-    const node = contentNode?.querySelector(`[data-preview="${CSS.escape(key)}"]`);
-    if (node) node.innerHTML = previewMarkup(url);
+  const field = (form, name) => {
+    const input = form.querySelector(`[name="${name}"]`);
+    return input || { value: "" };
   };
 
-  contentNode?.addEventListener("input", (event) => {
-    const input = event.target.closest("[data-content-key]");
-    if (input && contentState[input.dataset.contentKey] !== undefined) {
-      contentState[input.dataset.contentKey][input.dataset.contentLang] = input.value;
+  const thumbFor = (url, label) => {
+    const box = el("div", "admin-thumb");
+    if (url) {
+      const img = new Image();
+      img.src = url;
+      img.alt = "";
+      img.loading = "lazy";
+      box.append(img);
+    } else {
+      box.textContent = (label || "?").trim().charAt(0).toUpperCase();
     }
-    if (input && !input.dataset.contentLang) return;
-    setDirty(true);
-    if (input?.dataset.contentLang === "es") {
-      const key = input.dataset.contentKey;
-      const type = sections
-        .flatMap((section) => section.fields)
-        .find(([fieldKey]) => fieldKey === key)?.[2];
-      if (type === "image") updatePreview(key, input.value.trim());
-    }
-  });
+    return box;
+  };
 
-  contentNode?.addEventListener("change", async (event) => {
-    const upload = event.target.closest("[data-upload]");
-    const file = upload?.files?.[0];
-    if (!upload || !file) return;
-    try {
-      upload.disabled = true;
-      toast("Subiendo imagen…");
-      const url = await uploadImage(file);
-      const key = upload.dataset.upload;
-      const input = contentNode.querySelector(
-        `input[data-content-key="${CSS.escape(key)}"][data-content-lang="es"]`
-      );
-      if (input) input.value = url;
-      if (contentState[key]) {
-        contentState[key].es = url;
-        contentState[key].en = url;
-      }
-      updatePreview(key, url);
-      setDirty(true);
-      toast("Imagen subida correctamente");
-    } catch (error) {
-      toast(error.message, true);
-    } finally {
-      upload.disabled = false;
-      upload.value = "";
-    }
-  });
+  const badge = (text, variant = "") => {
+    const node = el("span", `badge ${variant}`.trim());
+    const dot = el("span", "dot");
+    node.append(dot, document.createTextNode(text));
+    return node;
+  };
 
-  $("#content-save")?.addEventListener("click", async (event) => {
-    const button = event.currentTarget;
-    const payload = {};
-    $$("[data-content-key]", contentNode).forEach((input) => {
-      const key = input.dataset.contentKey;
-      const lang = input.dataset.contentLang;
-      if (!key || !lang) return;
-      payload[key] = payload[key] || { es: "", en: "" };
-      payload[key][lang] = input.value;
-    });
+  const emptyList = (container, message) => {
+    container.innerHTML = "";
+    const box = el("div", "empty card");
+    const icon = el("span", "empty__icon");
+    icon.innerHTML = '<svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg>';
+    const text = el("p", "muted");
+    text.textContent = message;
+    box.append(icon, text);
+    container.append(box);
+  };
 
-    sections.forEach((section) => {
-      section.fields.forEach(([key, , type]) => {
-        if (type === "image" && payload[key]) payload[key].en = payload[key].es;
+  const findByTitle = (items, id) => items.find((item) => String(item.id) === String(id));
+
+  /* ------------------------------------------------------------- campo imágenes */
+  function createImageField(root) {
+    let images = [];
+    const max = Number(root.dataset.max || 8);
+    const grid = $("[data-image-grid]", root);
+    const fileInput = $("[data-image-file]", root);
+    const urlInput = $("[data-image-url]", root);
+    const addButton = $("[data-image-add]", root);
+    const note = $("[data-image-note]", root);
+    const baseNote = note ? note.textContent : "";
+
+    const render = () => {
+      grid.innerHTML = "";
+      images.forEach((url, index) => {
+        const figure = el(
+          "div",
+          `image-thumb${index === 0 && images.length > 1 ? " image-thumb--cover" : ""}`
+        );
+        const img = new Image();
+        img.src = url;
+        img.alt = "";
+        const remove = el("button", "image-thumb__remove");
+        remove.type = "button";
+        remove.textContent = "✕";
+        remove.setAttribute("aria-label", "Quitar imagen");
+        remove.addEventListener("click", () => {
+          images.splice(index, 1);
+          render();
+        });
+        figure.append(img, remove);
+        grid.append(figure);
       });
+      if (fileInput) fileInput.disabled = images.length >= max;
+      if (addButton) addButton.disabled = images.length >= max;
+      if (note) note.textContent = baseNote;
+    };
+
+    const upload = async (files) => {
+      for (const file of files) {
+        if (images.length >= max) {
+          showToast(`Puedes añadir hasta ${max} imágenes.`);
+          break;
+        }
+        const data = new FormData();
+        data.append("file", file);
+        if (note) note.textContent = "Subiendo imagen…";
+        try {
+          const response = await fetch("/admin/api/upload", {
+            method: "POST",
+            credentials: "same-origin",
+            body: data,
+          });
+          if (response.status === 401) {
+            window.location.href = "/admin/login";
+            return;
+          }
+          const payload = await response.json().catch(() => ({}));
+          if (!response.ok) throw new Error(payload.detail || "No se pudo subir la imagen");
+          images.push(payload.url);
+          render();
+        } catch (error) {
+          showToast(error.message || "No se pudo subir la imagen.");
+        } finally {
+          if (note) note.textContent = baseNote;
+        }
+      }
+    };
+
+    fileInput?.addEventListener("change", () => {
+      const files = Array.from(fileInput.files || []);
+      fileInput.value = "";
+      upload(files);
     });
 
-    button.disabled = true;
-    button.textContent = "Guardando…";
-    try {
-      const result = await api("/admin/api/content", { method: "PUT", body: payload });
-      setDirty(false);
-      renderContent();
-      toast(`${result.updated || 0} campos guardados`);
-    } catch (error) {
-      toast(error.message, true);
-    } finally {
-      button.disabled = false;
-      button.textContent = "Guardar cambios";
-    }
-  });
+    addButton?.addEventListener("click", () => {
+      const url = (urlInput?.value || "").trim();
+      if (!url) return;
+      if (images.length >= max) {
+        showToast(`Puedes añadir hasta ${max} imágenes.`);
+        return;
+      }
+      if (!/^(https?:\/\/|\/media\/|\/static\/)/.test(url)) {
+        showToast("Usa una URL https:// o sube la imagen desde tu equipo.");
+        return;
+      }
+      images.push(url);
+      urlInput.value = "";
+      render();
+    });
 
-  window.addEventListener("beforeunload", (event) => {
-    if (!dirty) return;
-    event.preventDefault();
-    event.returnValue = "";
-  });
+    urlInput?.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        addButton?.click();
+      }
+    });
 
-  /* --------------------------------------------------------------- projects */
-  const projectForm = $("#project-form");
-  const projectList = $("#project-list");
-  const projectImagePreview = $("#project-image-preview");
-  const projectFormTitle = $("#project-form-title");
-  const projectFormStatus = $("#project-form-status");
+    render();
+    return {
+      set(values) {
+        images = Array.isArray(values) ? values.slice(0, max) : [];
+        render();
+      },
+      get() {
+        return images.slice();
+      },
+    };
+  }
 
-  const projectFields = projectForm ? $$("[data-field]", projectForm) : [];
-
-  const updateProjectPreview = (url) => {
-    if (!projectImagePreview) return;
-    projectImagePreview.innerHTML = url
-      ? `<img src="${escapeHtml(url)}" alt="Vista previa del proyecto">`
-      : "<span>Sin imagen</span>";
+  const imageFields = {
+    service: createImageField($('#service-dialog [data-images]')),
+    app: createImageField($('#app-dialog [data-images]')),
+    post: createImageField($('#post-dialog [data-images]')),
   };
 
-  function renderProjects() {
-    if (!projectList) return;
-    if (!projectsState.length) {
-      projectList.innerHTML =
-        '<p class="empty-note admin-card" style="padding:24px">Todavía no hay proyectos. Crea el primero con el botón “Nuevo proyecto”.</p>';
+  /* ------------------------------------------------------------------ listas */
+  const renderServices = () => {
+    const list = $('[data-admin-list="services"]');
+    const count = $('[data-count="services"]');
+    if (count) count.textContent = String(state.services.length);
+    if (!list) return;
+    if (!state.services.length) {
+      emptyList(list, "No hay servicios todavía. Crea el primero con «Nuevo servicio».");
       return;
     }
-    projectList.innerHTML = projectsState
-      .map((project) => {
-        const initials = (project.title_es || "?").slice(0, 2);
-        const thumb = project.image_url
-          ? `<img src="${escapeHtml(project.image_url)}" alt="">`
-          : escapeHtml(initials);
-        return `<article class="project-row admin-card">
-          <div class="project-row__thumb">${thumb}</div>
-          <div class="project-row__info">
-            <strong>${escapeHtml(project.title_es || "Sin título")}</strong>
-            <p>${escapeHtml(project.description_es || "")}</p>
-            <small>
-              ${escapeHtml(project.tags_raw || "sin tecnologías")} · orden ${Number(project.sort_order) || 0}
-              <span class="status-pill ${project.visible ? "status-pill--on" : "status-pill--off"}">
-                ${project.visible ? "Visible" : "Oculto"}
-              </span>
-            </small>
-          </div>
-          <div class="project-row__actions">
-            <button class="admin-btn admin-btn--ghost admin-btn--small" type="button" data-edit="${project.id}">Editar</button>
-            <button class="admin-btn admin-btn--danger admin-btn--small" type="button" data-delete="${project.id}">Eliminar</button>
-          </div>
-        </article>`;
-      })
-      .join("");
-  }
+    list.innerHTML = "";
+    state.services.forEach((service) => {
+      const item = el("article", "admin-item");
+      const body = el("div", "admin-item__body");
+      const title = el("h3", "admin-item__title");
+      title.textContent = service.title;
+      const text = el("p", "admin-item__text");
+      text.textContent = service.description || "Sin descripción.";
+      const meta = el("div", "admin-meta");
+      meta.append(badge(service.visible ? "Visible" : "Oculto", service.visible ? "badge-ok" : "badge-muted"));
+      if (service.image_url) meta.append(badge("Con imagen"));
+      if (service.link_url) meta.append(badge("Con enlace"));
+      meta.append(document.createTextNode(`Orden ${service.sort_order}`));
+      body.append(title, text, meta);
 
-  const openProjectEditor = (project = null) => {
-    if (!projectForm) return;
-    projectForm.hidden = false;
-    projectForm.dataset.id = project ? String(project.id) : "";
-    if (projectFormTitle) {
-      projectFormTitle.textContent = project ? `Editar: ${project.title_es}` : "Nuevo proyecto";
-    }
-    if (projectFormStatus) projectFormStatus.textContent = "";
+      const actions = el("div", "admin-item__actions");
+      const edit = el("button", "btn btn-ghost btn-sm");
+      edit.type = "button";
+      edit.textContent = "Editar";
+      edit.dataset.editService = String(service.id);
+      const remove = el("button", "btn btn-danger btn-sm");
+      remove.type = "button";
+      remove.textContent = "Eliminar";
+      remove.dataset.deleteService = String(service.id);
+      actions.append(edit, remove);
 
-    projectFields.forEach((field) => {
-      const name = field.dataset.field;
-      if (field.type === "checkbox") {
-        field.checked = project ? Boolean(project.visible) : true;
-        return;
-      }
-      if (name === "sort_order" && !project) {
-        field.value = String(projectsState.length + 1);
-        return;
-      }
-      field.value = project ? project[name] ?? "" : "";
+      item.append(thumbFor(service.image_url, service.title), body, actions);
+      list.append(item);
     });
-
-    updateProjectPreview(project?.image_url || "");
-    projectForm.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
-  $("#project-new")?.addEventListener("click", () => openProjectEditor(null));
+  const renderApps = () => {
+    const list = $('[data-admin-list="apps"]');
+    const count = $('[data-count="apps"]');
+    if (count) count.textContent = String(state.apps.length);
+    if (!list) return;
+    if (!state.apps.length) {
+      emptyList(list, "No hay aplicaciones publicadas. Crea la primera con «Nueva aplicación».");
+      return;
+    }
+    list.innerHTML = "";
+    state.apps.forEach((app) => {
+      const item = el("article", "admin-item");
+      const body = el("div", "admin-item__body");
+      const title = el("h3", "admin-item__title");
+      title.textContent = app.title;
+      const text = el("p", "admin-item__text");
+      text.textContent = app.description || "Sin descripción.";
+      const meta = el("div", "admin-meta");
+      if (app.tag) meta.append(badge(app.tag));
+      meta.append(badge(app.price || "Sin precio", app.price ? "badge-warn" : "badge-muted"));
+      meta.append(badge(app.visible ? "Visible" : "Oculto", app.visible ? "badge-ok" : "badge-muted"));
+      meta.append(document.createTextNode(`${app.images.length} imagen${app.images.length === 1 ? "" : "es"}`));
+      body.append(title, text, meta);
 
-  $("#project-cancel")?.addEventListener("click", () => {
-    if (projectForm) projectForm.hidden = true;
-  });
+      const actions = el("div", "admin-item__actions");
+      const edit = el("button", "btn btn-ghost btn-sm");
+      edit.type = "button";
+      edit.textContent = "Editar";
+      edit.dataset.editApp = String(app.id);
+      const remove = el("button", "btn btn-danger btn-sm");
+      remove.type = "button";
+      remove.textContent = "Eliminar";
+      remove.dataset.deleteApp = String(app.id);
+      actions.append(edit, remove);
 
-  projectList?.addEventListener("click", async (event) => {
-    const editButton = event.target.closest("[data-edit]");
+      item.append(thumbFor(app.images[0], app.title), body, actions);
+      list.append(item);
+    });
+  };
+
+  const renderPosts = () => {
+    const list = $('[data-admin-list="posts"]');
+    const count = $('[data-count="posts"]');
+    if (count) count.textContent = String(state.posts.length);
+    if (!list) return;
+    if (!state.posts.length) {
+      emptyList(list, "El blog está vacío. Crea la primera publicación con «Nueva publicación».");
+      return;
+    }
+    list.innerHTML = "";
+    state.posts.forEach((post) => {
+      const item = el("article", "admin-item");
+      const body = el("div", "admin-item__body");
+      const title = el("h3", "admin-item__title");
+      title.textContent = post.title;
+      const text = el("p", "admin-item__text");
+      text.textContent = post.excerpt || "Sin contenido.";
+      const meta = el("div", "admin-meta");
+      if (post.tag) meta.append(badge(post.tag));
+      meta.append(badge(post.visible ? "Visible" : "Oculto", post.visible ? "badge-ok" : "badge-muted"));
+      meta.append(badge("Markdown"));
+      meta.append(document.createTextNode(`${post.images.length} imagen${post.images.length === 1 ? "" : "es"}`));
+      body.append(title, text, meta);
+
+      const actions = el("div", "admin-item__actions");
+      const edit = el("button", "btn btn-ghost btn-sm");
+      edit.type = "button";
+      edit.textContent = "Editar";
+      edit.dataset.editPost = String(post.id);
+      const remove = el("button", "btn btn-danger btn-sm");
+      remove.type = "button";
+      remove.textContent = "Eliminar";
+      remove.dataset.deletePost = String(post.id);
+      actions.append(edit, remove);
+
+      item.append(thumbFor(post.images[0], post.title), body, actions);
+      list.append(item);
+    });
+  };
+
+  let contactsReady = false;
+  const renderContacts = (force = false) => {
+    if (contactsReady && !force) return;
+    const form = $("[data-contact-form]");
+    if (!form) return;
+    Object.entries(state.contacts || {}).forEach(([key, value]) => {
+      const input = form.querySelector(`[name="${key}"]`);
+      if (input) input.value = value;
+    });
+    contactsReady = true;
+  };
+
+  const renderAll = () => {
+    renderServices();
+    renderApps();
+    renderPosts();
+    renderContacts();
+  };
+
+  /* ------------------------------------------------------------- pestañas */
+  function setTab(tab) {
+    if (!TABS.includes(tab)) tab = "servicios";
+    $$("[data-admin-panel]").forEach((panel) => {
+      panel.hidden = panel.dataset.adminPanel !== tab;
+    });
+    $$("[data-admin-tab]").forEach((button) => {
+      const active = button.dataset.adminTab === tab;
+      button.classList.toggle("active", active);
+      button.setAttribute("aria-selected", active ? "true" : "false");
+    });
+    window.history.replaceState(null, "", `#${tab}`);
+  }
+
+  /* -------------------------------------------------------------- diálogos */
+  const dialogs = {
+    service: document.getElementById("service-dialog"),
+    app: document.getElementById("app-dialog"),
+    post: document.getElementById("post-dialog"),
+  };
+  const forms = {
+    service: $('[data-form="service"]'),
+    app: $('[data-form="app"]'),
+    post: $('[data-form="post"]'),
+  };
+
+  function setImages(type, values) {
+    imageFields[type].set(values);
+  }
+
+  function openDialog(type, id = null) {
+    const dialog = dialogs[type];
+    const form = forms[type];
+    if (!dialog || !form) return;
+    form.reset();
+    editing[type] = id;
+    const item =
+      type === "service"
+        ? findByTitle(state.services, id)
+        : type === "app"
+        ? findByTitle(state.apps, id)
+        : findByTitle(state.posts, id);
+
+    const titleNode = $("[data-dialog-title]", dialog);
+    if (titleNode) titleNode.textContent = item ? `Editar ${type === "post" ? "publicación" : type === "app" ? "aplicación" : "servicio"}` : `Nuevo ${type === "post" ? "publicación" : type === "app" ? "aplicación" : "servicio"}`;
+    const deleteButton = $("[data-dialog-delete]", dialog);
+    if (deleteButton) deleteButton.hidden = !item;
+
+    if (type === "service") {
+      field(form, "title").value = item?.title || "";
+      field(form, "description").value = item?.description || "";
+      field(form, "link_url").value = item?.link_url || "";
+      field(form, "link_label").value = item?.link_label || "";
+      field(form, "sort_order").value = item?.sort_order ?? 0;
+      field(form, "visible").checked = item ? Boolean(item.visible) : true;
+      setImages("service", item?.image_url ? [item.image_url] : []);
+    } else if (type === "app") {
+      field(form, "tag").value = item?.tag || "";
+      field(form, "title").value = item?.title || "";
+      field(form, "description").value = item?.description || "";
+      field(form, "price").value = item?.price || "";
+      field(form, "contact_url").value = item?.contact_url || "";
+      field(form, "sort_order").value = item?.sort_order ?? 0;
+      field(form, "visible").checked = item ? Boolean(item.visible) : true;
+      setImages("app", item?.images || []);
+    } else {
+      field(form, "tag").value = item?.tag || "";
+      field(form, "title").value = item?.title || "";
+      field(form, "markdown").value = item?.markdown || "";
+      field(form, "sort_order").value = item?.sort_order ?? 0;
+      field(form, "visible").checked = item ? Boolean(item.visible) : true;
+      setImages("post", item?.images || []);
+    }
+
+    if (typeof dialog.showModal === "function") {
+      if (!dialog.open) dialog.showModal();
+    } else {
+      dialog.setAttribute("open", "");
+    }
+    window.setTimeout(() => field(form, "title").focus?.(), 60);
+  }
+
+  function closeDialog(type) {
+    const dialog = dialogs[type];
+    if (!dialog) return;
+    if (typeof dialog.close === "function") dialog.close();
+    else dialog.removeAttribute("open");
+    editing[type] = null;
+  }
+
+  function payloadFor(type) {
+    const form = forms[type];
+    const visible = Boolean(field(form, "visible").checked);
+    const sortOrder = Number.parseInt(field(form, "sort_order").value, 10) || 0;
+    if (type === "service") {
+      return {
+        title: field(form, "title").value,
+        description: field(form, "description").value,
+        image_url: imageFields.service.get()[0] || "",
+        link_url: field(form, "link_url").value,
+        link_label: field(form, "link_label").value,
+        sort_order: sortOrder,
+        visible,
+      };
+    }
+    if (type === "app") {
+      return {
+        tag: field(form, "tag").value,
+        title: field(form, "title").value,
+        description: field(form, "description").value,
+        price: field(form, "price").value,
+        contact_url: field(form, "contact_url").value,
+        sort_order: sortOrder,
+        visible,
+        images: imageFields.app.get(),
+      };
+    }
+    return {
+      tag: field(form, "tag").value,
+      title: field(form, "title").value,
+      markdown: field(form, "markdown").value,
+      sort_order: sortOrder,
+      visible,
+      images: imageFields.post.get(),
+    };
+  }
+
+  const BASE_URLS = {
+    service: "/admin/api/services",
+    app: "/admin/api/apps",
+    post: "/admin/api/posts",
+  };
+
+  async function save(type, event) {
+    event.preventDefault();
+    const form = forms[type];
+    if (!form.reportValidity()) return;
+    const id = editing[type];
+    const payload = payloadFor(type);
+    if (!payload.title.trim()) {
+      showToast("El título es obligatorio.");
+      field(form, "title").focus();
+      return;
+    }
+    const url = id ? `${BASE_URLS[type]}/${id}` : BASE_URLS[type];
+    try {
+      await request(url, { method: id ? "PUT" : "POST", body: payload });
+      showToast(id ? "Cambios guardados." : "Contenido publicado.");
+      closeDialog(type);
+      await loadData();
+    } catch (error) {
+      showToast(error.message);
+    }
+  }
+
+  async function removeItem(type, id) {
+    const collection =
+      type === "service" ? state.services : type === "app" ? state.apps : state.posts;
+    const item = findByTitle(collection, id);
+    const label = item ? `«${item.title}»` : "este contenido";
+    if (!window.confirm(`¿Eliminar ${label}? Esta acción no se puede deshacer.`)) return;
+    try {
+      await request(`${BASE_URLS[type]}/${id}`, { method: "DELETE" });
+      showToast("Contenido eliminado.");
+      closeDialog(type);
+      await loadData();
+    } catch (error) {
+      showToast(error.message);
+    }
+  }
+
+  /* ------------------------------------------------------------------ carga */
+  async function loadData() {
+    try {
+      const data = await request("/admin/api/data");
+      state.services = data.services || [];
+      state.apps = data.apps || [];
+      state.posts = data.posts || [];
+      state.contacts = data.contacts || {};
+      renderAll();
+    } catch (error) {
+      showToast(error.message);
+      ["services", "apps", "posts"].forEach((name) => {
+        const list = $(`[data-admin-list="${name}"]`);
+        if (list) emptyList(list, "No se pudo cargar el contenido. Recarga la página.");
+      });
+    }
+  }
+
+  /* --------------------------------------------------------------- eventos */
+  document.addEventListener("click", (event) => {
+    const newButton = event.target.closest("[data-new]");
+    if (newButton) {
+      openDialog(newButton.dataset.new);
+      return;
+    }
+
+    const editButton = event.target.closest("[data-edit-service], [data-edit-app], [data-edit-post]");
     if (editButton) {
-      const project = projectsState.find((item) => String(item.id) === editButton.dataset.edit);
-      if (project) openProjectEditor(project);
+      if (editButton.dataset.editService) openDialog("service", editButton.dataset.editService);
+      else if (editButton.dataset.editApp) openDialog("app", editButton.dataset.editApp);
+      else openDialog("post", editButton.dataset.editPost);
       return;
     }
-    const deleteButton = event.target.closest("[data-delete]");
+
+    const deleteButton = event.target.closest("[data-delete-service], [data-delete-app], [data-delete-post]");
     if (deleteButton) {
-      const project = projectsState.find((item) => String(item.id) === deleteButton.dataset.delete);
-      if (!project) return;
-      if (!window.confirm(`¿Eliminar el proyecto “${project.title_es}”?`)) return;
-      try {
-        await api(`/admin/api/projects/${project.id}`, { method: "DELETE" });
-        toast("Proyecto eliminado");
-        await loadProjects();
-      } catch (error) {
-        toast(error.message, true);
-      }
+      if (deleteButton.dataset.deleteService) removeItem("service", deleteButton.dataset.deleteService);
+      else if (deleteButton.dataset.deleteApp) removeItem("app", deleteButton.dataset.deleteApp);
+      else removeItem("post", deleteButton.dataset.deletePost);
+      return;
+    }
+
+    const closeButton = event.target.closest("[data-dialog-close]");
+    if (closeButton) {
+      const dialog = closeButton.closest("dialog");
+      if (dialog && typeof dialog.close === "function") dialog.close();
+      else dialog?.removeAttribute("open");
+      return;
+    }
+
+    const dialogDelete = event.target.closest("[data-dialog-delete]");
+    if (dialogDelete) {
+      const dialog = dialogDelete.closest("dialog");
+      const type = dialog?.id.replace("-dialog", "");
+      if (type && editing[type]) removeItem(type, editing[type]);
+      return;
+    }
+
+    const tabButton = event.target.closest("[data-admin-tab]");
+    if (tabButton) {
+      setTab(tabButton.dataset.adminTab);
     }
   });
 
-  $("#project-image-upload")?.addEventListener("change", async (event) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
-    const input = $("#p-image");
-    try {
-      event.target.disabled = true;
-      toast("Subiendo imagen…");
-      const url = await uploadImage(file);
-      if (input) input.value = url;
-      updateProjectPreview(url);
-      toast("Imagen subida correctamente");
-    } catch (error) {
-      toast(error.message, true);
-    } finally {
-      event.target.disabled = false;
-      event.target.value = "";
-    }
+  Object.entries(forms).forEach(([type, form]) => {
+    form?.addEventListener("submit", (event) => save(type, event));
   });
 
-  $("#p-image")?.addEventListener("input", (event) => {
-    updateProjectPreview(event.target.value.trim());
-  });
-
-  projectForm?.addEventListener("submit", async (event) => {
-    event.preventDefault();
-    const data = {};
-    projectFields.forEach((field) => {
-      const name = field.dataset.field;
-      if (field.type === "checkbox") {
-        data[name] = field.checked;
-      } else {
-        data[name] = field.value;
-      }
+  Object.entries(dialogs).forEach(([type, dialog]) => {
+    dialog?.addEventListener("click", (event) => {
+      if (event.target === dialog) closeDialog(type);
     });
-    data.sort_order = Number(data.sort_order || 0);
+  });
 
-    const id = projectForm.dataset.id;
-    const button = $("#project-save");
-    if (button) {
-      button.disabled = true;
-      button.textContent = "Guardando…";
+  $("[data-contact-form]")?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const payload = {
+      phone: field(form, "phone").value,
+      email: field(form, "email").value,
+      whatsapp: field(form, "whatsapp").value,
+      telegram: field(form, "telegram").value,
+    };
+    if (payload.email && !payload.email.includes("@")) {
+      showToast("El correo no es válido.");
+      field(form, "email").focus();
+      return;
     }
     try {
-      await api(id ? `/admin/api/projects/${id}` : "/admin/api/projects", {
-        method: id ? "PUT" : "POST",
-        body: data,
-      });
-      toast(id ? "Proyecto actualizado" : "Proyecto creado");
-      projectForm.hidden = true;
-      await loadProjects();
+      const data = await request("/admin/api/contacts", { method: "PUT", body: payload });
+      state.contacts = data.contacts || payload;
+      renderContacts(true);
+      showToast("Contactos actualizados.");
     } catch (error) {
-      toast(error.message, true);
-      if (projectFormStatus) projectFormStatus.textContent = error.message;
-    } finally {
-      if (button) {
-        button.disabled = false;
-        button.textContent = "Guardar proyecto";
-      }
+      showToast(error.message);
     }
   });
 
-  async function loadProjects() {
-    try {
-      const data = await api("/admin/api/projects");
-      projectsState = data.projects || [];
-      renderProjects();
-    } catch (error) {
-      toast(error.message, true);
+  /* ------------------------------------------------------- estrellas y arranque */
+  const starfield = $("[data-starfield]");
+  if (starfield) {
+    let seed = 20261128;
+    const random = () => {
+      seed = (seed * 1103515245 + 12345) % 2147483648;
+      return seed / 2147483648;
+    };
+    const fragment = document.createDocumentFragment();
+    for (let i = 0; i < 64; i += 1) {
+      const star = el("span", "star");
+      star.style.setProperty("--x", `${(random() * 99).toFixed(2)}%`);
+      star.style.setProperty("--y", `${(2 + random() * 92).toFixed(2)}%`);
+      star.style.setProperty("--r", `${(0.7 + random() * 0.5).toFixed(2)}px`);
+      star.style.setProperty("--dur", `${(7 + random() * 8).toFixed(1)}s`);
+      star.style.setProperty("--delay", `${(-random() * 10).toFixed(1)}s`);
+      fragment.appendChild(star);
     }
+    starfield.appendChild(fragment);
   }
 
-  /* --------------------------------------------------------------- start up */
-  renderStats(statsState);
-  renderContent();
-  renderProjects();
+  setTab((window.location.hash || "").replace("#", ""));
+  loadData();
 })();

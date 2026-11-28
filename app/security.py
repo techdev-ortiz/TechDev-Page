@@ -7,14 +7,13 @@ import hmac
 import time
 from collections import defaultdict, deque
 from threading import Lock
+from urllib.parse import urlparse
 
 from fastapi import HTTPException, Request, status
 
 from .config import settings
 
 SESSION_COOKIE = "td_admin"
-VISITOR_COOKIE = "td_vid"
-LANG_COOKIE = "td_lang"
 
 MAX_ATTEMPTS = 8
 ATTEMPT_WINDOW = 600  # segundos
@@ -51,7 +50,9 @@ def verify_session_token(token: str | None) -> bool:
 def check_password(candidate: str) -> bool:
     if not settings.admin_ready:
         return False
-    return hmac.compare_digest(candidate.encode("utf-8"), settings.password.encode("utf-8"))
+    return hmac.compare_digest(
+        candidate.encode("utf-8"), settings.password.encode("utf-8")
+    )
 
 
 def client_key(request: Request) -> str:
@@ -89,4 +90,17 @@ def is_authenticated(request: Request) -> bool:
 
 def require_admin(request: Request) -> None:
     if not is_authenticated(request):
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="No autorizado")
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="No autorizado"
+        )
+
+
+def same_origin(request: Request) -> bool:
+    """Bloquea escrituras enviadas desde otra web (CSRF básico)."""
+    origin = request.headers.get("origin")
+    if origin:
+        return urlparse(origin).netloc == request.headers.get("host", "")
+    referer = request.headers.get("referer")
+    if referer:
+        return urlparse(referer).netloc == request.headers.get("host", "")
+    return True
