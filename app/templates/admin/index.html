@@ -85,7 +85,7 @@
         <div>
           <span class="eyebrow">Aplicaciones</span>
           <h1>Aplicaciones publicadas</h1>
-          <p class="muted">Fichas con tipo, fotos, descripción, precio y botón de contacto.</p>
+          <p class="muted">Fichas con tipo, fotos, descripción en Markdown, precio y botón de contacto.</p>
         </div>
         <button class="btn btn-primary" type="button" data-new="app">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
@@ -247,8 +247,13 @@
           <input id="app-title" name="title" maxlength="120" required placeholder="Gestor de pedidos">
         </div>
         <div class="field">
-          <label for="app-description">Descripción</label>
-          <textarea id="app-description" name="description" rows="4" maxlength="1200" placeholder="Qué hace y para quién es…"></textarea>
+          <label for="app-description">Descripción (Markdown)</label>
+          <textarea id="app-description" name="description" rows="10" maxlength="20000" class="mono-input"
+                    placeholder="Qué hace y para quién es… Puedes usar **negrita**, *cursiva*, `código`, listas y enlaces."></textarea>
+          <p class="hint">
+            <strong>**negrita**</strong> · <em>*cursiva*</em> · <code>`monoespaciado`</code> ·
+            listas con <code>-</code> · enlaces con <code>[texto](https://…)</code>. En la tarjeta se muestra un resumen.
+          </p>
         </div>
         <div class="field">
           <label>Imágenes (carrusel)</label>

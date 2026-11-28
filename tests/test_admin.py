@@ -117,6 +117,34 @@ def test_app_price_states(admin):
         assert app["price_state"] == state
 
 
+def test_app_markdown_is_rendered_and_escaped(admin, app_payload):
+    app_payload["description"] = (
+        "**Rápido** y *seguro*.\n\n- uno\n- dos\n\n<img src=x onerror=alert(1)>"
+    )
+    app_id = admin.post("/admin/api/apps", json=app_payload).json()["id"]
+
+    detail = admin.get(f"/api/apps/{app_id}").json()["app"]
+    assert "<strong>Rápido</strong>" in detail["html"]
+    assert "<em>seguro</em>" in detail["html"]
+    assert "<ul>" in detail["html"]
+    assert "<img" not in detail["html"]
+    assert "&lt;img" in detail["html"]
+
+    listed = next(
+        item for item in admin.get("/api/apps").json()["apps"] if item["id"] == app_id
+    )
+    assert listed["excerpt"].startswith("Rápido y seguro.")
+    assert "*" not in listed["excerpt"]
+
+
+def test_app_description_keeps_long_markdown(admin, app_payload):
+    app_payload["description"] = ("Línea de prueba " * 250).strip()
+    app_id = admin.post("/admin/api/apps", json=app_payload).json()["id"]
+    detail = admin.get(f"/api/apps/{app_id}").json()["app"]
+    assert len(detail["description"]) > 1200
+    assert "<p>" in detail["html"]
+
+
 def test_delete_app(admin, app_payload):
     app_id = admin.post("/admin/api/apps", json=app_payload).json()["id"]
     assert admin.delete(f"/admin/api/apps/{app_id}").status_code == 200

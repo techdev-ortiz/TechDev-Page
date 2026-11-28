@@ -372,7 +372,7 @@
       const title = el("h3", "media-card__title");
       title.textContent = app.title;
       const description = el("p", "media-card__text clamp");
-      description.textContent = app.description;
+      description.textContent = app.excerpt || app.description;
       body.append(title, description);
 
       const footer = el("div", "media-card__footer");
@@ -635,20 +635,6 @@
     }
   };
 
-  const paragraphs = (text) => {
-    const parts = String(text || "")
-      .split(/\n{2,}/)
-      .map((part) => part.trim().replace(/\s*\n\s*/g, " "))
-      .filter(Boolean);
-    return parts
-      .map((part) => {
-        const node = el("p");
-        node.textContent = part;
-        return node.outerHTML;
-      })
-      .join("");
-  };
-
   const fillDetail = (kind, data) => {
     const scroll = $("[data-detail-scroll]");
     if (scroll) scroll.scrollTop = 0;
@@ -688,9 +674,11 @@
     const body = $("[data-detail-body]");
     if (body) {
       if (kind === "app") {
-        body.innerHTML =
-          paragraphs(data.description) ||
-          '<p class="muted">Esta aplicación todavía no tiene descripción.</p>';
+        body.innerHTML = data.html || "";
+        if (!data.html) {
+          body.innerHTML =
+            '<p class="muted">Esta aplicación todavía no tiene descripción.</p>';
+        }
       } else {
         body.innerHTML = data.html || "";
         if (!data.html) {

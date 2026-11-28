@@ -13,7 +13,7 @@ AJAX sin recargar el navegador.
 | Pestaña | Contenido |
 | --- | --- |
 | Servicios | Tarjetas con imagen, título, descripción y enlace de acceso. |
-| Aplicaciones | Fichas con carrusel de imágenes, etiqueta de tipo, título, descripción, precio y botón de contacto. **Ver más** abre la ficha completa. |
+| Aplicaciones | Fichas con carrusel de imágenes, etiqueta de tipo, título, descripción en Markdown, precio y botón de contacto. **Ver más** abre la ficha completa. |
 | Blog | Tarjetas con resumen y botón **Ver más**, que abre una ventana desde abajo con carrusel automático, título y texto completo en Markdown. |
 | Contactos | Teléfono (abre un mensaje de texto listo), correo, WhatsApp y Telegram en tarjetas editables. |
 
@@ -97,9 +97,10 @@ sí borra los datos).
 
 - **Servicios:** crear, editar, ordenar, ocultar y eliminar tarjetas; subir una
   imagen o indicar una URL; definir el enlace de acceso.
-- **Aplicaciones:** etiqueta de tipo, título, descripción, precio (`0` GRATIS,
+- **Aplicaciones:** etiqueta de tipo, título, descripción en Markdown (negrita,
+  cursiva, monoespaciado, código, listas, citas y enlaces), precio (`0` GRATIS,
   vacío RESERVADO, `-1` AGOTADO), enlace de contacto opcional, hasta 8 imágenes
-  en carrusel y visibilidad.
+  en carrusel y visibilidad. La tarjeta muestra un resumen sin formato.
 - **Blog:** publicar tarjetas con etiqueta, título, hasta 8 imágenes y una
   descripción en Markdown (negrita, cursiva, monoespaciado, código, listas,
   citas y enlaces). La tarjeta muestra un resumen; «Ver más» abre la ventana
@@ -117,7 +118,7 @@ barra con el progreso de la transferencia.
 | --- | --- |
 | `GET /api/services` | Servicios visibles. |
 | `GET /api/apps` | Aplicaciones visibles con imágenes, precio y enlace de contacto. |
-| `GET /api/apps/{id}` | Aplicación completa, usada por la ventana «Ver más». |
+| `GET /api/apps/{id}` | Aplicación completa con HTML Markdown, usada por la ventana «Ver más». |
 | `GET /api/blog` | Publicaciones visibles con resumen. |
 | `GET /api/blog/{id}` | Publicación completa con HTML Markdown. |
 | `GET /api/contacts` | Tarjetas de contacto y enlaces directos. |
@@ -136,7 +137,7 @@ El panel usa `/admin/api/*` con la cookie de sesión firmada.
 │   ├── db.py                # esquema SQLite
 │   ├── store.py             # servicios, aplicaciones, blog y contactos
 │   ├── seed.py              # contenido inicial de ejemplo
-│   ├── markdown.py          # Markdown seguro para el blog
+│   ├── markdown.py          # Markdown seguro para el blog y las aplicaciones
 │   ├── security.py          # sesión, firma y anti fuerza bruta
 │   ├── routers/
 │   │   ├── site.py          # webapp y API pública
@@ -157,5 +158,5 @@ El panel usa `/admin/api/*` con la cookie de sesión firmada.
   con `--proxy-headers`.
 - El panel limita los intentos de acceso, usa cookie `HttpOnly`/`SameSite=Lax`
   y rechaza escrituras desde otros orígenes.
-- El Markdown del blog escapa todo el HTML y solo permite enlaces `http`,
-  `https`, `mailto` y `tel`.
+- El Markdown del blog y de las aplicaciones escapa todo el HTML y solo permite
+  enlaces `http`, `https`, `mailto` y `tel`.

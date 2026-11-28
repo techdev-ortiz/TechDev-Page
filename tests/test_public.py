@@ -36,6 +36,12 @@ def test_apps_api_includes_price_and_carousel(client):
     assert apps[0]["contact_external"] is True
 
 
+def test_apps_list_exposes_plain_excerpt(client):
+    apps = client.get("/api/apps").json()["apps"]
+    assert apps[0]["excerpt"]
+    assert "html" not in apps[0]
+
+
 def test_app_detail_returns_full_description_and_price(client):
     app = client.get("/api/apps").json()["apps"][0]
     response = client.get(f"/api/apps/{app['id']}")
@@ -43,6 +49,7 @@ def test_app_detail_returns_full_description_and_price(client):
     detail = response.json()["app"]
     assert detail["title"] == app["title"]
     assert detail["description"] == app["description"]
+    assert "<p>" in detail["html"]
     assert detail["price_display"] == "RESERVADO"
     assert detail["price_state"] == "reserved"
     assert detail["contact_href"].startswith("https://wa.me/")

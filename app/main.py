@@ -38,7 +38,7 @@ async def lifespan(_: FastAPI):
 app = FastAPI(
     title="TechDev",
     description="Servicios de desarrollo de software, aplicaciones y blog.",
-    version="2.1.0",
+    version="2.2.0",
     lifespan=lifespan,
     docs_url=None,
     redoc_url=None,

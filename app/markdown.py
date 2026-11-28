@@ -1,4 +1,4 @@
-"""Conversor Markdown mínimo y seguro para las publicaciones del blog.
+"""Conversor Markdown mínimo y seguro para el blog y las aplicaciones.
 
 Admite negrita, cursiva, monoespaciado, enlaces, listas, citas, encabezados y
 bloques de código. Todo el texto se escapa antes de generar el HTML, así que el

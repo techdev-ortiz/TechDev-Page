@@ -320,6 +320,7 @@ def _app_item(row: sqlite3.Row, images: list[str], whatsapp: str) -> dict:
         "tag": row["tag"],
         "title": row["title"],
         "description": row["description"],
+        "excerpt": plain_text(row["description"], 190),
         "price": row["price"],
         "price_display": price_display,
         "price_state": price_state,
@@ -333,9 +334,10 @@ def _app_item(row: sqlite3.Row, images: list[str], whatsapp: str) -> dict:
 
 
 def get_public_app(app_id: int) -> dict | None:
-    """Aplicación visible con su descripción completa, para la ventana «Ver más»."""
+    """Aplicación visible con su descripción en HTML, para la ventana «Ver más»."""
     for item in list_apps():
         if item["id"] == app_id:
+            item["html"] = render_markdown(item["description"])
             return item
     return None
 
@@ -361,7 +363,7 @@ def create_app(data: dict) -> int:
             (
                 _text(data.get("tag"), 60),
                 _text(data.get("title"), 120),
-                _text(data.get("description"), 1200),
+                _text(data.get("description"), 20000),
                 _text(data.get("price"), 60),
                 _clean_image(data.get("contact_url")),
                 _sort_order(data.get("sort_order")),
@@ -387,7 +389,7 @@ def update_app(app_id: int, data: dict) -> bool:
             (
                 _text(data.get("tag"), 60),
                 _text(data.get("title"), 120),
-                _text(data.get("description"), 1200),
+                _text(data.get("description"), 20000),
                 _text(data.get("price"), 60),
                 _clean_image(data.get("contact_url")),
                 _sort_order(data.get("sort_order")),

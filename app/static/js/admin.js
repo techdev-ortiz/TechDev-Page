@@ -305,7 +305,7 @@
       const title = el("h3", "admin-item__title");
       title.textContent = app.title;
       const text = el("p", "admin-item__text");
-      text.textContent = app.description || "Sin descripción.";
+      text.textContent = app.excerpt || app.description || "Sin descripción.";
       const meta = el("div", "admin-meta");
       if (app.tag) meta.append(badge(app.tag));
       const priceVariant =
