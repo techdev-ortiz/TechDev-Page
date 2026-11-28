@@ -169,25 +169,27 @@
     </div>
   </footer>
 
-  <dialog class="post-dialog" id="post-dialog" aria-labelledby="post-title">
-    <article class="post-sheet">
-      <header class="post-sheet__bar">
-        <span class="post-sheet__hint">
+  <dialog class="detail-dialog" id="detail-dialog" aria-labelledby="detail-title">
+    <article class="detail-sheet">
+      <header class="detail-sheet__bar">
+        <span class="detail-sheet__hint">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h10l4 4v12H5V4Z"/><path d="M15 4v4h4M8 12h8M8 16h6"/></svg>
-          Publicación
+          <span data-detail-kind>Información</span>
         </span>
-        <button type="button" class="icon-btn" data-post-close aria-label="Cerrar publicación">
+        <button type="button" class="icon-btn" data-detail-close aria-label="Cerrar ventana">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
         </button>
       </header>
-      <div class="post-sheet__scroll" data-post-scroll>
-        <div class="post-media" data-post-media></div>
-        <div class="post-sheet__body">
-          <span class="tag-badge" data-post-tag hidden></span>
-          <h2 class="post-title" id="post-title" data-post-title>Cargando…</h2>
-          <div class="markdown" data-post-body>
-            <p class="muted">Cargando publicación…</p>
+      <div class="detail-sheet__scroll" data-detail-scroll>
+        <div class="detail-media" data-detail-media></div>
+        <div class="detail-sheet__body">
+          <span class="tag-badge" data-detail-tag hidden></span>
+          <h2 class="detail-title" id="detail-title" data-detail-title>Cargando…</h2>
+          <div class="detail-price" data-detail-price hidden></div>
+          <div class="markdown" data-detail-body>
+            <p class="muted">Cargando…</p>
           </div>
+          <div class="detail-actions" data-detail-actions hidden></div>
         </div>
       </div>
     </article>

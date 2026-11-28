@@ -145,7 +145,7 @@
   };
 
   /* ----------------------------------------------------------- carrusel */
-  const buildCarousel = (images, alt) => {
+  const buildCarousel = (images, alt, { autoplay = false, interval = 2000 } = {}) => {
     const wrap = el("div", "carousel");
     if (!images || !images.length) {
       const placeholder = el("div", "carousel__placeholder");
@@ -180,6 +180,7 @@
           event.preventDefault();
           event.stopPropagation();
           update(dotIndex);
+          startAuto();
         });
         dots.append(dot);
         return dot;
@@ -199,6 +200,7 @@
         event.preventDefault();
         event.stopPropagation();
         update(index - 1);
+        startAuto();
       });
 
       const next = el("button", "carousel__nav carousel__nav--next");
@@ -209,11 +211,35 @@
         event.preventDefault();
         event.stopPropagation();
         update(index + 1);
+        startAuto();
       });
+
+      let autoTimer = 0;
+      const stopAuto = () => {
+        if (autoTimer) {
+          window.clearInterval(autoTimer);
+          autoTimer = 0;
+        }
+      };
+      const startAuto = () => {
+        stopAuto();
+        if (!autoplay || reduceMotion || document.hidden) return;
+        autoTimer = window.setInterval(() => update(index + 1), interval);
+      };
+      const onVisibility = () => {
+        if (document.hidden) stopAuto();
+        else startAuto();
+      };
 
       viewport.append(prev, next);
       wrap.append(dots);
+      wrap.__stopAuto = () => {
+        stopAuto();
+        document.removeEventListener("visibilitychange", onVisibility);
+      };
+      document.addEventListener("visibilitychange", onVisibility);
       update(0);
+      startAuto();
     }
     return wrap;
   };
@@ -309,6 +335,23 @@
     });
   };
 
+  const fillPrice = (node, app) => {
+    const display = app.price_display || (app.price || "").trim() || "RESERVADO";
+    const state = app.price_state || (display === "RESERVADO" ? "reserved" : "custom");
+    node.textContent = display;
+    if (state !== "custom") node.classList.add(`is-${state}`);
+  };
+
+  const priceBlock = (app) => {
+    const price = el("div", "price");
+    const label = el("span", "price__label");
+    label.textContent = "Precio";
+    const value = el("strong", "price__value");
+    fillPrice(value, app);
+    price.append(label, value);
+    return price;
+  };
+
   const renderApps = (apps) => {
     const grid = $('[data-list="apps"]');
     if (!grid) return;
@@ -333,15 +376,7 @@
       body.append(title, description);
 
       const footer = el("div", "media-card__footer");
-      const price = el("div", "price");
-      const priceLabel = el("span", "price__label");
-      priceLabel.textContent = "Precio";
-      const priceValue = el("strong", "price__value");
-      priceValue.textContent = app.price || "Consultar";
-      if ((app.price || "").trim().toLowerCase() === "reservado") {
-        priceValue.classList.add("is-reserved");
-      }
-      price.append(priceLabel, priceValue);
+      const price = priceBlock(app);
 
       const contact = el("a", "btn btn-primary btn-sm");
       contact.href = app.contact_href || "#contactos";
@@ -360,7 +395,16 @@
         contact.dataset.tabLink = "contactos";
       }
 
-      footer.append(price, contact);
+      const open = el("button", "btn btn-soft btn-sm");
+      open.type = "button";
+      open.dataset.detailOpen = "app";
+      open.dataset.detailId = String(app.id);
+      open.setAttribute("aria-haspopup", "dialog");
+      open.innerHTML = "<span>Ver más</span>";
+
+      const actions = el("div", "media-card__actions");
+      actions.append(open, contact);
+      footer.append(price, actions);
       body.append(footer);
       card.append(body);
       grid.append(card);
@@ -393,7 +437,8 @@
       const footer = el("div", "media-card__footer");
       const open = el("button", "btn btn-soft btn-sm");
       open.type = "button";
-      open.dataset.postOpen = String(post.id);
+      open.dataset.detailOpen = "post";
+      open.dataset.detailId = String(post.id);
       open.setAttribute("aria-haspopup", "dialog");
       open.innerHTML = "<span>Ver más</span>";
       const arrow = el("span");
@@ -416,15 +461,15 @@
     }
     grid.innerHTML = "";
     contacts.forEach((contact) => {
-      const card = el("a", "contact-card card");
+      const card = el("button", "contact-card card");
+      card.type = "button";
       if (contact.href) {
-        card.href = contact.href;
-        if (contact.external) {
-          card.target = "_blank";
-          card.rel = "noopener noreferrer";
-        }
+        card.dataset.contactHref = contact.href;
+        card.dataset.contactExternal = contact.external ? "true" : "false";
+        card.setAttribute("aria-label", `${contact.label}: ${contact.action}`);
       } else {
         card.classList.add("is-disabled");
+        card.disabled = true;
         card.setAttribute("aria-disabled", "true");
       }
 
@@ -552,65 +597,132 @@
   window.addEventListener("hashchange", () => setTab(tabFromHash(), { push: false }));
 
   /* ----------------------------------------------- ventana del blog (modal) */
-  const dialog = document.getElementById("post-dialog");
+  const dialog = document.getElementById("detail-dialog");
   let lastFocus = null;
   let closing = false;
   let closeTimer = 0;
 
-  const setPostLoading = () => {
-    const media = $("[data-post-media]");
+  const setDetailLoading = (kind) => {
+    const kindNode = $("[data-detail-kind]");
+    if (kindNode) kindNode.textContent = kind === "app" ? "Aplicación" : "Publicación";
+    const media = $("[data-detail-media]");
     if (media) {
+      const previous = $(".carousel", media);
+      if (previous && typeof previous.__stopAuto === "function") previous.__stopAuto();
       media.innerHTML = "";
-      media.hidden = false;
+      media.hidden = true;
     }
-    const tag = $("[data-post-tag]");
+    const tag = $("[data-detail-tag]");
     if (tag) tag.hidden = true;
-    const title = $("[data-post-title]");
+    const title = $("[data-detail-title]");
     if (title) title.textContent = "Cargando…";
-    const body = $("[data-post-body]");
+    const price = $("[data-detail-price]");
+    if (price) {
+      price.innerHTML = "";
+      price.hidden = true;
+    }
+    const actions = $("[data-detail-actions]");
+    if (actions) {
+      actions.innerHTML = "";
+      actions.hidden = true;
+    }
+    const body = $("[data-detail-body]");
     if (body) {
       body.innerHTML = "";
       const loading = el("p", "muted");
-      loading.textContent = "Cargando publicación…";
+      loading.textContent = "Cargando…";
       body.append(loading);
     }
   };
 
-  const fillPost = (post) => {
-    const media = $("[data-post-media]");
-    const scroll = $("[data-post-scroll]");
+  const paragraphs = (text) => {
+    const parts = String(text || "")
+      .split(/\n{2,}/)
+      .map((part) => part.trim().replace(/\s*\n\s*/g, " "))
+      .filter(Boolean);
+    return parts
+      .map((part) => {
+        const node = el("p");
+        node.textContent = part;
+        return node.outerHTML;
+      })
+      .join("");
+  };
+
+  const fillDetail = (kind, data) => {
+    const scroll = $("[data-detail-scroll]");
     if (scroll) scroll.scrollTop = 0;
+
+    const media = $("[data-detail-media]");
     if (media) {
+      const previous = $(".carousel", media);
+      if (previous && typeof previous.__stopAuto === "function") previous.__stopAuto();
       media.innerHTML = "";
-      if (post.images && post.images.length) {
-        media.append(buildCarousel(post.images, post.title));
+      if (data.images && data.images.length) {
+        media.append(buildCarousel(data.images, data.title, { autoplay: true }));
         media.hidden = false;
       } else {
         media.hidden = true;
       }
     }
-    const tag = $("[data-post-tag]");
+
+    const tag = $("[data-detail-tag]");
     if (tag) {
-      tag.textContent = post.tag || "";
-      tag.hidden = !post.tag;
+      tag.textContent = data.tag || "";
+      tag.hidden = !data.tag;
     }
-    const title = $("[data-post-title]");
-    if (title) title.textContent = post.title;
-    const body = $("[data-post-body]");
+    const title = $("[data-detail-title]");
+    if (title) title.textContent = data.title || "";
+
+    const price = $("[data-detail-price]");
+    if (price) {
+      price.innerHTML = "";
+      if (kind === "app") {
+        price.append(priceBlock(data));
+        price.hidden = false;
+      } else {
+        price.hidden = true;
+      }
+    }
+
+    const body = $("[data-detail-body]");
     if (body) {
-      body.innerHTML = post.html || "";
-      if (!post.html) {
-        body.innerHTML = '<p class="muted">Esta publicación todavía no tiene contenido.</p>';
+      if (kind === "app") {
+        body.innerHTML =
+          paragraphs(data.description) ||
+          '<p class="muted">Esta aplicación todavía no tiene descripción.</p>';
+      } else {
+        body.innerHTML = data.html || "";
+        if (!data.html) {
+          body.innerHTML =
+            '<p class="muted">Esta publicación todavía no tiene contenido.</p>';
+        }
+      }
+    }
+
+    const actions = $("[data-detail-actions]");
+    if (actions) {
+      actions.innerHTML = "";
+      if (kind === "app" && data.contact_href) {
+        const contact = el("button", "btn btn-primary");
+        contact.type = "button";
+        contact.dataset.detailContact = data.contact_href;
+        contact.dataset.detailContactExternal = data.contact_external ? "true" : "false";
+        contact.innerHTML = "<span>Contactar</span>";
+        actions.append(contact);
+        actions.hidden = false;
+      } else {
+        actions.hidden = true;
       }
     }
   };
 
-  const openPost = (postId) => {
+  const openDetail = (kind, id) => {
     if (!dialog) return;
     lastFocus = document.activeElement;
     closing = false;
     window.clearTimeout(closeTimer);
-    setPostLoading();
+    setDetailLoading(kind);
     document.body.classList.add("has-dialog");
     if (typeof dialog.showModal === "function") {
       if (!dialog.open) dialog.showModal();
@@ -621,7 +733,11 @@
       dialog.classList.add("is-visible");
     });
 
-    fetch(`/api/blog/${encodeURIComponent(postId)}`, {
+    const url =
+      kind === "app"
+        ? `/api/apps/${encodeURIComponent(id)}`
+        : `/api/blog/${encodeURIComponent(id)}`;
+    fetch(url, {
       credentials: "same-origin",
       headers: { Accept: "application/json" },
     })
@@ -629,19 +745,19 @@
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         return response.json();
       })
-      .then((data) => fillPost(data.post || {}))
+      .then((data) => fillDetail(kind, kind === "app" ? data.app || {} : data.post || {}))
       .catch(() => {
-        const body = $("[data-post-body]");
+        const body = $("[data-detail-body]");
         if (body) {
           body.innerHTML = "";
           const message = el("p", "muted");
-          message.textContent = "No se pudo abrir esta publicación. Inténtalo de nuevo.";
+          message.textContent = "No se pudo abrir esta ventana. Inténtalo de nuevo.";
           body.append(message);
         }
       });
   };
 
-  const closePost = () => {
+  const closeDetail = () => {
     if (!dialog || !dialog.open || closing) return;
     closing = true;
     dialog.classList.remove("is-visible");
@@ -652,6 +768,8 @@
         else dialog.removeAttribute("open");
       }
       document.body.classList.remove("has-dialog");
+      const carousel = $(".carousel", dialog);
+      if (carousel && typeof carousel.__stopAuto === "function") carousel.__stopAuto();
       if (lastFocus && typeof lastFocus.focus === "function") lastFocus.focus();
     };
     if (reduceMotion) done();
@@ -659,24 +777,51 @@
   };
 
   document.addEventListener("click", (event) => {
-    const trigger = event.target.closest("[data-post-open]");
+    const trigger = event.target.closest("[data-detail-open]");
     if (trigger) {
-      openPost(trigger.dataset.postOpen);
+      openDetail(trigger.dataset.detailOpen, trigger.dataset.detailId);
       return;
     }
+
+    // Las tarjetas de contacto son botones: el navegador no las reconoce como
+    // enlace y no muestra su menú al mantener pulsado.
+    const contactCard = event.target.closest("[data-contact-href]");
+    if (contactCard) {
+      const href = contactCard.dataset.contactHref;
+      if (contactCard.dataset.contactExternal === "true") {
+        window.open(href, "_blank", "noopener,noreferrer");
+      } else {
+        window.location.href = href;
+      }
+      return;
+    }
+
     if (!dialog || !dialog.open) return;
-    if (event.target.closest("[data-post-close]")) {
-      closePost();
+    if (event.target.closest("[data-detail-close]")) {
+      closeDetail();
+      return;
+    }
+    const contactButton = event.target.closest("[data-detail-contact]");
+    if (contactButton) {
+      const href = contactButton.dataset.detailContact;
+      closeDetail();
+      if (contactButton.dataset.detailContactExternal === "true") {
+        window.open(href, "_blank", "noopener,noreferrer");
+      } else if (href.startsWith("#")) {
+        setTab(href.replace(/^#\/?/, ""), { push: true });
+      } else {
+        window.location.href = href;
+      }
       return;
     }
     // Un toque fuera de la hoja (el fondo oscuro) también cierra.
-    const sheet = $(".post-sheet", dialog);
-    if (sheet && !sheet.contains(event.target)) closePost();
+    const sheet = $(".detail-sheet", dialog);
+    if (sheet && !sheet.contains(event.target)) closeDetail();
   });
 
   dialog?.addEventListener("cancel", (event) => {
     event.preventDefault();
-    closePost();
+    closeDetail();
   });
 
   document.addEventListener("click", async (event) => {
@@ -698,7 +843,7 @@
   document.addEventListener("keydown", (event) => {
     if (event.key !== "Escape" || !dialog || !dialog.open) return;
     event.preventDefault();
-    closePost();
+    closeDetail();
   });
 
   /* --------------------------------------------------------- inicio */

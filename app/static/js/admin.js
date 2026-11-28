@@ -131,32 +131,71 @@
       if (note) note.textContent = baseNote;
     };
 
+    const progress = $("[data-upload-progress]", root);
+    const progressBar = $("[data-upload-bar]", root);
+    const progressText = $("[data-upload-text]", root);
+
+    const setProgress = (value) => {
+      if (!progress) return;
+      if (value === null) {
+        progress.hidden = true;
+        if (progressBar) progressBar.style.width = "0%";
+        if (progressText) progressText.textContent = "0 %";
+        return;
+      }
+      const percent = Math.max(0, Math.min(100, Math.round(value)));
+      progress.hidden = false;
+      if (progressBar) progressBar.style.width = `${percent}%`;
+      if (progressText) progressText.textContent = `${percent} %`;
+    };
+
+    const uploadFile = (file) =>
+      new Promise((resolve, reject) => {
+        const data = new FormData();
+        data.append("file", file);
+        const xhr = new XMLHttpRequest();
+        xhr.open("POST", "/admin/api/upload");
+        xhr.withCredentials = true;
+        xhr.setRequestHeader("Accept", "application/json");
+        xhr.upload.addEventListener("progress", (event) => {
+          if (event.lengthComputable) setProgress((event.loaded / event.total) * 100);
+        });
+        xhr.addEventListener("load", () => {
+          let payload = {};
+          try {
+            payload = JSON.parse(xhr.responseText || "{}");
+          } catch (error) {
+            payload = {};
+          }
+          if (xhr.status === 401) {
+            window.location.href = "/admin/login";
+            reject(new Error("La sesión caducó."));
+            return;
+          }
+          if (xhr.status >= 200 && xhr.status < 300) resolve(payload);
+          else reject(new Error(payload.detail || "No se pudo subir la imagen"));
+        });
+        xhr.addEventListener("error", () => reject(new Error("No se pudo subir la imagen.")));
+        xhr.addEventListener("loadend", () => setProgress(null));
+        xhr.send(data);
+      });
+
     const upload = async (files) => {
       for (const file of files) {
         if (images.length >= max) {
           showToast(`Puedes añadir hasta ${max} imágenes.`);
           break;
         }
-        const data = new FormData();
-        data.append("file", file);
         if (note) note.textContent = "Subiendo imagen…";
+        setProgress(0);
         try {
-          const response = await fetch("/admin/api/upload", {
-            method: "POST",
-            credentials: "same-origin",
-            body: data,
-          });
-          if (response.status === 401) {
-            window.location.href = "/admin/login";
-            return;
-          }
-          const payload = await response.json().catch(() => ({}));
-          if (!response.ok) throw new Error(payload.detail || "No se pudo subir la imagen");
+          const payload = await uploadFile(file);
           images.push(payload.url);
           render();
         } catch (error) {
           showToast(error.message || "No se pudo subir la imagen.");
         } finally {
+          setProgress(null);
           if (note) note.textContent = baseNote;
         }
       }
@@ -269,7 +308,13 @@
       text.textContent = app.description || "Sin descripción.";
       const meta = el("div", "admin-meta");
       if (app.tag) meta.append(badge(app.tag));
-      meta.append(badge(app.price || "Sin precio", app.price ? "badge-warn" : "badge-muted"));
+      const priceVariant =
+        app.price_state === "free"
+          ? "badge-ok"
+          : app.price_state === "soldout"
+          ? "badge-muted"
+          : "badge-warn";
+      meta.append(badge(app.price_display || "RESERVADO", priceVariant));
       meta.append(badge(app.visible ? "Visible" : "Oculto", app.visible ? "badge-ok" : "badge-muted"));
       meta.append(document.createTextNode(`${app.images.length} imagen${app.images.length === 1 ? "" : "es"}`));
       body.append(title, text, meta);

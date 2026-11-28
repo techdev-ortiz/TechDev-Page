@@ -25,6 +25,7 @@ def test_login_rejects_wrong_password(client):
 
 def test_login_and_logout(admin):
     assert admin.get("/admin").status_code == 200
+    assert admin.get("/admin").text.count("data-upload-progress") == 3
     data = admin.get("/admin/api/data").json()
     assert len(data["services"]) == 4
     assert "whatsapp" in data["contacts"]
@@ -87,6 +88,33 @@ def test_update_app_images_replaces_them(admin, app_payload):
     app = next(item for item in admin.get("/api/apps").json()["apps"] if item["id"] == app_id)
     assert app["images"] == ["https://example.com/nueva.jpg"]
     assert app["price"] == "25 USD"
+
+
+def test_app_price_states(admin):
+    cases = (
+        ("0", "GRATIS", "free"),
+        ("", "RESERVADO", "reserved"),
+        ("Reservado", "RESERVADO", "reserved"),
+        ("-1", "AGOTADO", "soldout"),
+        ("25 USD", "25 USD", "custom"),
+    )
+    for raw, display, state in cases:
+        payload = {
+            "tag": "Prueba",
+            "title": f"Aplicación {raw}",
+            "description": "Descripción",
+            "price": raw,
+            "contact_url": "",
+            "sort_order": 0,
+            "visible": True,
+            "images": [],
+        }
+        app_id = admin.post("/admin/api/apps", json=payload).json()["id"]
+        app = next(
+            item for item in admin.get("/api/apps").json()["apps"] if item["id"] == app_id
+        )
+        assert app["price_display"] == display
+        assert app["price_state"] == state
 
 
 def test_delete_app(admin, app_payload):

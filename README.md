@@ -13,9 +13,14 @@ AJAX sin recargar el navegador.
 | Pestaña | Contenido |
 | --- | --- |
 | Servicios | Tarjetas con imagen, título, descripción y enlace de acceso. |
-| Aplicaciones | Fichas con carrusel de imágenes, etiqueta de tipo, título, descripción, precio (admite «Reservado») y botón de contacto. |
-| Blog | Tarjetas con resumen y botón **Ver más**, que abre una ventana desde abajo con carrusel, título y texto completo en Markdown. |
-| Contactos | Teléfono, correo, WhatsApp y Telegram en tarjetas con enlaces directos. |
+| Aplicaciones | Fichas con carrusel de imágenes, etiqueta de tipo, título, descripción, precio y botón de contacto. **Ver más** abre la ficha completa. |
+| Blog | Tarjetas con resumen y botón **Ver más**, que abre una ventana desde abajo con carrusel automático, título y texto completo en Markdown. |
+| Contactos | Teléfono (abre un mensaje de texto listo), correo, WhatsApp y Telegram en tarjetas editables. |
+
+El precio de una aplicación se escribe libremente en el panel, pero estos valores
+tienen un significado especial: `0` se muestra en verde como **GRATIS**, dejarlo
+vacío (o escribir «Reservado») se muestra en naranja como **RESERVADO** y `-1` en
+gris como **AGOTADO**. Cualquier otro texto se muestra tal cual.
 
 ## Stack
 
@@ -92,9 +97,9 @@ sí borra los datos).
 
 - **Servicios:** crear, editar, ordenar, ocultar y eliminar tarjetas; subir una
   imagen o indicar una URL; definir el enlace de acceso.
-- **Aplicaciones:** etiqueta de tipo, título, descripción, precio libre
-  («Reservado» incluido), enlace de contacto opcional, hasta 8 imágenes en
-  carrusel y visibilidad.
+- **Aplicaciones:** etiqueta de tipo, título, descripción, precio (`0` GRATIS,
+  vacío RESERVADO, `-1` AGOTADO), enlace de contacto opcional, hasta 8 imágenes
+  en carrusel y visibilidad.
 - **Blog:** publicar tarjetas con etiqueta, título, hasta 8 imágenes y una
   descripción en Markdown (negrita, cursiva, monoespaciado, código, listas,
   citas y enlaces). La tarjeta muestra un resumen; «Ver más» abre la ventana
@@ -103,7 +108,8 @@ sí borra los datos).
   de las aplicaciones usan el WhatsApp configurado con el nombre del producto.
 
 Las imágenes se validan por tipo y firma de archivo, con un máximo de 5 MB
-(ajustable con `TECHDEV_MAX_UPLOAD_MB`).
+(ajustable con `TECHDEV_MAX_UPLOAD_MB`). Mientras se suben, el panel muestra una
+barra con el progreso de la transferencia.
 
 ## API
 
@@ -111,6 +117,7 @@ Las imágenes se validan por tipo y firma de archivo, con un máximo de 5 MB
 | --- | --- |
 | `GET /api/services` | Servicios visibles. |
 | `GET /api/apps` | Aplicaciones visibles con imágenes, precio y enlace de contacto. |
+| `GET /api/apps/{id}` | Aplicación completa, usada por la ventana «Ver más». |
 | `GET /api/blog` | Publicaciones visibles con resumen. |
 | `GET /api/blog/{id}` | Publicación completa con HTML Markdown. |
 | `GET /api/contacts` | Tarjetas de contacto y enlaces directos. |

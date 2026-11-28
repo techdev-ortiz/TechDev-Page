@@ -10,7 +10,7 @@ BASE_DIR = Path(__file__).resolve().parent
 PROJECT_ROOT = BASE_DIR.parent
 
 DEFAULT_PASSWORD = "cambiar-esta-clave"
-ASSET_VERSION = "2.0.0"
+ASSET_VERSION = "2.1.0"
 
 
 def _resolve_path(env_name: str, default: str) -> Path:

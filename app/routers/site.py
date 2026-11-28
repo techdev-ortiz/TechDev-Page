@@ -15,6 +15,7 @@ from ..store import (
     contact_cards,
     get_contacts_raw,
     get_post,
+    get_public_app,
     list_apps,
     list_services,
     public_posts,
@@ -51,6 +52,14 @@ def api_services() -> JSONResponse:
 @router.get("/api/apps")
 def api_apps() -> JSONResponse:
     return JSONResponse({"apps": list_apps()}, headers=NO_STORE)
+
+
+@router.get("/api/apps/{app_id}")
+def api_app(app_id: int) -> JSONResponse:
+    app = get_public_app(app_id)
+    if app is None:
+        raise HTTPException(status_code=404, detail="Aplicación no encontrada")
+    return JSONResponse({"app": app}, headers=NO_STORE)
 
 
 @router.get("/api/blog")

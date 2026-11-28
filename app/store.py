@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 import sqlite3
-from urllib.parse import quote_plus
+from urllib.parse import quote, quote_plus
 
 from .db import get_conn, utcnow
 from .markdown import plain_text, render_markdown
@@ -18,17 +18,23 @@ CONTACT_LABELS = {
     "telegram": "Telegram",
 }
 CONTACT_HINTS = {
-    "phone": "Llámanos y hablamos de tu idea.",
+    "phone": "Escríbenos un mensaje y te respondemos.",
     "email": "Cuéntanos qué necesitas por escrito.",
     "whatsapp": "La vía más rápida para empezar.",
     "telegram": "Escríbenos y te respondemos pronto.",
 }
 CONTACT_ACTIONS = {
-    "phone": "Llamar",
+    "phone": "Escríbenos",
     "email": "Escribir",
     "whatsapp": "Abrir chat",
     "telegram": "Abrir chat",
 }
+
+
+SMS_MESSAGE = "Hola TechDev, quiero información sobre sus servicios."
+PRICE_RESERVED = "RESERVADO"
+PRICE_FREE = "GRATIS"
+PRICE_SOLD_OUT = "AGOTADO"
 
 
 # --------------------------------------------------------------------- utils
@@ -65,6 +71,24 @@ def _clean_link(value: object) -> str:
     if url.startswith(("http://", "https://", "mailto:", "tel:")):
         return url
     return ""
+
+
+def _price_info(value: object) -> tuple[str, str]:
+    """Texto visible del precio y su estado: free, reserved, soldout o custom."""
+    raw = _text(value, 60)
+    if not raw:
+        return PRICE_RESERVED, "reserved"
+    if raw.lower() in {"reservado", "reservada"}:
+        return PRICE_RESERVED, "reserved"
+    try:
+        amount = float(raw.lower().replace(",", ".").replace(" ", ""))
+    except ValueError:
+        return raw, "custom"
+    if amount == 0:
+        return PRICE_FREE, "free"
+    if amount < 0:
+        return PRICE_SOLD_OUT, "soldout"
+    return raw, "custom"
 
 
 def _clean_images(value: object, limit: int = 8) -> list[str]:
@@ -119,7 +143,7 @@ def _contact_href(key: str, value: str) -> str:
         return ""
     if key == "phone":
         digits = re.sub(r"[^\d+]", "", value)
-        return f"tel:{digits}" if digits else ""
+        return f"sms:{digits}?body={quote(SMS_MESSAGE)}" if digits else ""
     if key == "email":
         return f"mailto:{value}"
     if key == "whatsapp":
@@ -279,28 +303,41 @@ def list_apps(include_hidden: bool = False) -> list[dict]:
     ids = [row["id"] for row in rows]
     images = _images_map("app", ids)
     whatsapp = get_contacts_raw()["whatsapp"]
-    items = []
-    for row in rows:
-        override = _text(row["contact_url"], 800)
-        href = override or whatsapp_href(
-            whatsapp, f"Hola TechDev, me interesa «{row['title']}»."
-        )
-        items.append(
-            {
-                "id": row["id"],
-                "tag": row["tag"],
-                "title": row["title"],
-                "description": row["description"],
-                "price": row["price"],
-                "contact_url": override,
-                "contact_href": href or "#contactos",
-                "contact_external": href.startswith(("http://", "https://")),
-                "images": images.get(row["id"], []),
-                "visible": bool(row["visible"]),
-                "sort_order": row["sort_order"],
-            }
-        )
-    return items
+    return [
+        _app_item(row, images.get(row["id"], []), whatsapp)
+        for row in rows
+    ]
+
+
+def _app_item(row: sqlite3.Row, images: list[str], whatsapp: str) -> dict:
+    override = _text(row["contact_url"], 800)
+    href = override or whatsapp_href(
+        whatsapp, f"Hola TechDev, me interesa «{row['title']}»."
+    )
+    price_display, price_state = _price_info(row["price"])
+    return {
+        "id": row["id"],
+        "tag": row["tag"],
+        "title": row["title"],
+        "description": row["description"],
+        "price": row["price"],
+        "price_display": price_display,
+        "price_state": price_state,
+        "contact_url": override,
+        "contact_href": href or "#contactos",
+        "contact_external": href.startswith(("http://", "https://")),
+        "images": images,
+        "visible": bool(row["visible"]),
+        "sort_order": row["sort_order"],
+    }
+
+
+def get_public_app(app_id: int) -> dict | None:
+    """Aplicación visible con su descripción completa, para la ventana «Ver más»."""
+    for item in list_apps():
+        if item["id"] == app_id:
+            return item
+    return None
 
 
 def get_app(app_id: int) -> dict | None:
