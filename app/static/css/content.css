@@ -43,8 +43,18 @@
   max-width: 900px;
   margin: 0 auto;
   padding: 30px 22px 64px;
+  padding-bottom: calc(64px + env(safe-area-inset-bottom));
+  overflow-wrap: break-word;
 }
 .content-inner { display: flex; flex-direction: column; gap: 26px; }
+.content code {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 0.86em;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #cfe5f7;
+}
 
 .breadcrumbs ol {
   list-style: none;
@@ -160,22 +170,61 @@
   gap: 8px;
 }
 .contact-option h3 { margin: 0; font-size: 0.95rem; color: var(--text); }
-.contact-value { margin: 0; font-size: 1.15rem; font-weight: 600; }
+.contact-value {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
 .contact-value a { color: #cfe5f7; }
 .contact-value a:hover { color: #fff; text-decoration: underline; }
 .contact-option .muted { font-size: 0.84rem; margin: 0; flex: 1; }
 .contact-option .btn { align-self: flex-start; }
 
+/* ------------------------------------------------------ rejillas de contenidos */
+.feature-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 12px;
+  margin-top: 6px;
+}
+.feature-item {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.feature-item h3 { margin: 0; font-size: 0.95rem; }
+.feature-item p { margin: 0; color: var(--muted); font-size: 0.86rem; }
+.feature-item code { font-size: 0.82em; }
+
 @media (max-width: 760px) {
+  .content-bar .topbar-inner { flex-wrap: wrap; }
   .content-nav {
     order: 3;
     width: 100%;
     margin-left: 0;
-    gap: 4px 14px;
+    gap: 2px 14px;
     border-top: 1px solid var(--border);
-    padding-top: 8px;
+    padding-top: 4px;
   }
+  .content-nav a { padding: 8px 0; }
   .content-bar__cta { margin-left: auto; }
-  .content { padding: 22px 16px 48px; }
+  .content { padding: 22px 16px 48px; padding-bottom: calc(48px + env(safe-area-inset-bottom)); }
   .contact-options { grid-template-columns: 1fr; }
+  .content-actions .btn { flex: 1 1 auto; }
+  .content-cta { padding: 18px; }
+  .step-list li { padding-left: 42px; }
+  .contact-option { padding: 18px; }
+}
+
+@media (max-width: 400px) {
+  .content-bar .topbar-inner { gap: 10px; }
+  .brand-text { font-size: 0.86rem; }
+  .content-nav { font-size: 0.8rem; gap: 2px 12px; }
+  .content-head h1 { font-size: 1.5rem; }
+  .content-section h2 { font-size: 1.18rem; }
 }

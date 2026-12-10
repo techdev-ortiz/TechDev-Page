@@ -16,9 +16,16 @@
   <meta property="og:title" content="{{ page_title }}">
   <meta property="og:description" content="{{ page_description }}">
   <meta property="og:url" content="{{ canonical }}">
-  <meta name="twitter:card" content="summary">
+  <meta property="og:image" content="{{ site_url }}/static/img/og-techdev.jpg">
+  <meta property="og:image:type" content="image/jpeg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="TechDev · Desarrollo de software a medida en Cuba">
+  <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="{{ page_title }}">
   <meta name="twitter:description" content="{{ page_description }}">
+  <meta name="twitter:image" content="{{ site_url }}/static/img/og-techdev.jpg">
+  <meta name="twitter:image:alt" content="TechDev · Desarrollo de software a medida en Cuba">
   <link rel="preload" href="/static/fonts/plus-jakarta-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/static/fonts/jetbrains-mono-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/static/css/main.css?v={{ asset_version }}">
@@ -42,6 +49,7 @@
         <a href="/" {% if current == "inicio" %}aria-current="page"{% endif %}>Inicio</a>
         <a href="/servicios" {% if current == "servicios" %}aria-current="page"{% endif %}>Servicios</a>
         <a href="/desarrollo-de-software-en-cuba" {% if current == "cuba" %}aria-current="page"{% endif %}>Desarrollo en Cuba</a>
+        <a href="/techdev-deploy" {% if current == "deploy" %}aria-current="page"{% endif %}>TechDev Deploy</a>
         <a href="/contacto" {% if current == "contacto" %}aria-current="page"{% endif %}>Contacto</a>
       </nav>
       <a class="btn btn-primary btn-sm content-bar__cta" href="/contacto">
@@ -70,6 +78,7 @@
         <a href="/">Inicio</a>
         <a href="/servicios">Servicios</a>
         <a href="/desarrollo-de-software-en-cuba">Desarrollo en Cuba</a>
+        <a href="/techdev-deploy">TechDev Deploy</a>
         <a href="/contacto">Contacto</a>
       </nav>
       <p class="footer-meta">© {{ year }} TechDev · La Habana, Cuba · <a href="/admin" rel="nofollow">Panel</a></p>

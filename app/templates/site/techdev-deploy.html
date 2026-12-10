@@ -1,0 +1,129 @@
+{% extends "site/base.html" %}
+
+{% block content %}
+<nav class="breadcrumbs" aria-label="Ruta de navegación">
+  <ol>
+    <li><a href="/">Inicio</a></li>
+    <li aria-current="page">TechDev Deploy</li>
+  </ol>
+</nav>
+
+<header class="content-head">
+  <span class="eyebrow">TechDev Deploy</span>
+  <h1>TechDev Deploy: publica tu proyecto en Cuba</h1>
+  <p class="lead">
+    TechDev Deploy es la plataforma de TechDev para poner una aplicación web o
+    un bot en línea, con su propio subdominio y certificado, sin configurar un
+    servidor desde cero. Creas la cuenta, subes los archivos y abres tu enlace.
+  </p>
+  <div class="content-actions">
+    <a class="btn btn-primary" href="https://deploy.techdev.cu" target="_blank" rel="noopener noreferrer">
+      Crear cuenta en TechDev Deploy
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg>
+    </a>
+    <a class="btn btn-soft" href="/contacto">Hacer una pregunta</a>
+  </div>
+</header>
+
+<section class="content-section" aria-labelledby="que-es">
+  <h2 id="que-es">Qué es TechDev Deploy</h2>
+  <p>
+    Es un panel web donde cada proyecto vive en su propio contenedor, con su
+    subdominio y su certificado ya configurados. Sirve para publicar una
+    aplicación web, una API o un bot y dejarla funcionando en internet sin
+    administrar el sistema operativo del servidor.
+  </p>
+  <p>
+    La idea es simple: tú te ocupas del código; la plataforma se ocupa del
+    dominio, del HTTPS y de mantener tu proyecto separado de los demás.
+  </p>
+</section>
+
+<section class="content-section" aria-labelledby="para-quien">
+  <h2 id="para-quien">Para quién es</h2>
+  <ul class="feature-list">
+    <li>Programadores que quieren mostrar o probar un proyecto en línea.</li>
+    <li>Negocios que necesitan una aplicación interna accesible por enlace.</li>
+    <li>Equipos que desarrollan bots de Telegram o APIs y necesitan dónde correrlos.</li>
+    <li>Estudiantes y personas que aprenden y quieren publicar su primer trabajo.</li>
+  </ul>
+</section>
+
+<section class="content-section" aria-labelledby="incluye">
+  <h2 id="incluye">Qué incluye</h2>
+  <div class="feature-grid">
+    <article class="feature-item">
+      <h3>Subdominio propio</h3>
+      <p>Tu proyecto queda en <code>nombre.app.techdev.cu</code>, sin comprar un dominio aparte.</p>
+    </article>
+    <article class="feature-item">
+      <h3>Certificado HTTPS</h3>
+      <p>El certificado del subdominio está incluido, así el navegador no muestra avisos.</p>
+    </article>
+    <article class="feature-item">
+      <h3>Terminal web</h3>
+      <p>Abres una terminal en el navegador para ejecutar comandos dentro de tu proyecto.</p>
+    </article>
+    <article class="feature-item">
+      <h3>Archivos</h3>
+      <p>Subes y editas los archivos del proyecto desde el panel, sin programas adicionales.</p>
+    </article>
+    <article class="feature-item">
+      <h3>Contenedor aislado</h3>
+      <p>Cada proyecto corre separado del resto, con sus propias dependencias y procesos.</p>
+    </article>
+    <article class="feature-item">
+      <h3>Puntos</h3>
+      <p>La recarga se paga en CUP y se convierte en puntos: 1 CUP = 10 puntos.</p>
+    </article>
+  </div>
+</section>
+
+<section class="content-section" aria-labelledby="como-empezar">
+  <h2 id="como-empezar">Cómo empezar</h2>
+  <ol class="step-list">
+    <li>
+      <h3>Crea tu cuenta</h3>
+      <p>Entra en <a href="https://deploy.techdev.cu" target="_blank" rel="noopener noreferrer">deploy.techdev.cu</a> y registra tu usuario.</p>
+    </li>
+    <li>
+      <h3>Crea un proyecto</h3>
+      <p>Elige el nombre: ese será el subdominio de tu aplicación.</p>
+    </li>
+    <li>
+      <h3>Sube los archivos</h3>
+      <p>Usa el panel de archivos o la terminal web para dejar tu proyecto listo.</p>
+    </li>
+    <li>
+      <h3>Abre tu enlace</h3>
+      <p>Tu aplicación queda disponible en <code>nombre.app.techdev.cu</code>, con HTTPS.</p>
+    </li>
+  </ol>
+</section>
+
+<section class="content-section" aria-labelledby="relacion">
+  <h2 id="relacion">Cómo se relaciona con el resto de TechDev</h2>
+  <p>
+    TechDev Deploy es la parte de despliegue de nuestro trabajo. Si además
+    necesitas que alguien programe la aplicación, revisa
+    <a href="/servicios">los servicios de desarrollo de software</a> y
+    <a href="/desarrollo-de-software-en-cuba">cómo trabajamos</a>. Si solo
+    quieres publicar algo que ya tienes, Deploy es el camino corto.
+  </p>
+</section>
+
+<section class="content-section content-cta" aria-labelledby="crear">
+  <h2 id="crear">Crear tu cuenta</h2>
+  <p>
+    El registro se hace en el panel de TechDev Deploy. Desde allí creas el
+    proyecto, ves tus puntos y administras tus archivos.
+  </p>
+  <div class="content-actions">
+    <a class="btn btn-primary" href="https://deploy.techdev.cu" target="_blank" rel="noopener noreferrer">
+      Ir a deploy.techdev.cu
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg>
+    </a>
+    <a class="btn btn-soft" href="/contacto">Escribir a TechDev</a>
+  </div>
+</section>
+{% endblock %}

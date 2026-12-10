@@ -42,6 +42,7 @@ MEDIA_NAME = re.compile(r"^[a-f0-9]{32}\.(jpg|png|webp|gif)$")
 CONTENT_PAGES = (
     ("/servicios", "servicios.html"),
     ("/desarrollo-de-software-en-cuba", "desarrollo-cuba.html"),
+    ("/techdev-deploy", "techdev-deploy.html"),
     ("/contacto", "contacto.html"),
 )
 
@@ -56,6 +57,7 @@ def home(request: Request) -> HTMLResponse:
             "year": date.today().year,
             "base_url": settings.base_url,
             "canonical": seo.url_for("/"),
+            "site_url": settings.site_url,
             "google_verification": settings.google_verification,
             "jsonld": seo.structured_data_for_home(),
             "page_title": "TechDev · Desarrollo de software en Cuba",
@@ -108,6 +110,25 @@ def page_cuba(request: Request) -> HTMLResponse:
             ("Inicio", "/"),
             ("Desarrollo de software en Cuba", "/desarrollo-de-software-en-cuba"),
         ],
+    )
+
+
+@router.get("/techdev-deploy", response_class=HTMLResponse)
+def page_deploy(request: Request) -> HTMLResponse:
+    title = "TechDev Deploy · Publica tu proyecto con HTTPS · TechDev"
+    description = (
+        "TechDev Deploy: subdominio nombre.app.techdev.cu, certificado HTTPS, "
+        "terminal web, archivos, contenedor aislado y puntos (1 CUP = 10 puntos). "
+        "Crea tu cuenta en deploy.techdev.cu."
+    )
+    return _content_page(
+        request,
+        "techdev-deploy.html",
+        current="deploy",
+        path="/techdev-deploy",
+        title=title,
+        description=description,
+        trail=[("Inicio", "/"), ("TechDev Deploy", "/techdev-deploy")],
     )
 
 

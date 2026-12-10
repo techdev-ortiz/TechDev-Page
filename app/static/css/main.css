@@ -317,7 +317,7 @@ code, .mono {
   margin: 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
   gap: 12px;
 }
 .content-links__list li {
@@ -1094,6 +1094,11 @@ code, .mono {
   .footer-links { margin-left: 0; width: 100%; }
   .cta-band { padding: 18px; }
   .cta-band .btn { width: 100%; }
+  /* Áreas táctiles cómodas en el móvil. */
+  .btn { min-height: 44px; padding: 10px 16px; }
+  .btn-sm { min-height: 40px; padding: 8px 13px; }
+  .footer-links { gap: 2px 18px; }
+  .footer-links a { display: inline-block; padding: 6px 0; }
   .contact-card { grid-template-columns: 40px minmax(0, 1fr); gap: 12px; padding: 16px; }
   .contact-card__icon { width: 40px; height: 40px; border-radius: 11px; }
   .contact-card__action { grid-column: 2; font-size: 0.74rem; }

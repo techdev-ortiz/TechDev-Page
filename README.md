@@ -100,8 +100,9 @@ sí borra los datos).
 | Archivo con el código de verificación | `TECHDEV_GOOGLE_VERIFICATION_FILE` (por defecto `data/google-site-verification.txt`) |
 
 El `meta` de verificación solo se escribe cuando hay un código. Páginas de
-contenido indexables: `/servicios`, `/desarrollo-de-software-en-cuba` y
-`/contacto`; `/admin` y `/api/` quedan fuera de `robots.txt`.
+contenido indexables: `/servicios`, `/desarrollo-de-software-en-cuba`,
+`/techdev-deploy` y `/contacto`; `/admin` y `/api/` quedan fuera de `robots.txt`.
+La imagen para compartir es `app/static/img/og-techdev.jpg` (1200x630).
 
 ## Panel de administración
 
