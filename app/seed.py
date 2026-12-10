@@ -141,8 +141,14 @@ DEFAULT_POSTS = (
 )
 
 DEFAULT_CONTACTS = {
-    "phone": "+53 5 555 1234",
+    "phone": "+53 51258217",
     "email": "contacto@techdev.cu",
-    "whatsapp": "+53 5 555 1234",
+    "whatsapp": "+53 51258217",
     "telegram": "@techdev",
+}
+
+# Valores de ejemplo de versiones anteriores: se reemplazan por los reales.
+LEGACY_CONTACTS = {
+    "phone": "+53 5 555 1234",
+    "whatsapp": "+53 5 555 1234",
 }

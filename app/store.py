@@ -8,7 +8,13 @@ from urllib.parse import quote, quote_plus
 
 from .db import get_conn, utcnow
 from .markdown import plain_text, render_markdown
-from .seed import DEFAULT_APPS, DEFAULT_CONTACTS, DEFAULT_POSTS, DEFAULT_SERVICES
+from .seed import (
+    DEFAULT_APPS,
+    DEFAULT_CONTACTS,
+    DEFAULT_POSTS,
+    DEFAULT_SERVICES,
+    LEGACY_CONTACTS,
+)
 
 CONTACT_KEYS = ("phone", "email", "whatsapp", "telegram")
 CONTACT_LABELS = {
@@ -596,3 +602,10 @@ def seed_defaults() -> None:
                     "INSERT INTO settings (key, value) VALUES (?, ?)",
                     (setting_key, value),
                 )
+
+        # Sustituye los contactos de ejemplo por los datos reales de TechDev.
+        for key, placeholder in LEGACY_CONTACTS.items():
+            conn.execute(
+                "UPDATE settings SET value = ? WHERE key = ? AND value = ?",
+                (DEFAULT_CONTACTS[key], f"contact.{key}", placeholder),
+            )

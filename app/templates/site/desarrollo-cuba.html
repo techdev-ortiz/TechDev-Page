@@ -1,0 +1,137 @@
+{% extends "site/base.html" %}
+
+{% block content %}
+<nav class="breadcrumbs" aria-label="Ruta de navegación">
+  <ol>
+    <li><a href="/">Inicio</a></li>
+    <li aria-current="page">Desarrollo de software en Cuba</li>
+  </ol>
+</nav>
+
+<header class="content-head">
+  <span class="eyebrow">Desarrollo en Cuba</span>
+  <h1>Desarrollo de software en Cuba</h1>
+  <p class="lead">
+    TechDev es un equipo de desarrollo de software con base en La Habana.
+    Construimos aplicaciones web, programas de escritorio, bots de Telegram y
+    automatizaciones para negocios y proyectos que necesitan software propio y
+    no una plantilla genérica.
+  </p>
+</header>
+
+<section class="content-section" aria-labelledby="que-hacemos">
+  <h2 id="que-hacemos">Qué hace TechDev</h2>
+  <p>
+    Somos una empresa de software pequeña y directa: hablas con las personas
+    que programan. El trabajo empieza por entender cómo funciona tu negocio y
+    termina con un sistema publicado, documentado y con su panel de
+    administración. No revendemos licencias ni plantillas: cada proyecto se
+    escribe para el problema que resuelve.
+  </p>
+  <p>
+    Nuestros servicios principales son el desarrollo de aplicaciones web,
+    aplicaciones de escritorio, bots de Telegram, APIs, automatización con
+    Python y el despliegue en servidores. Los detalles están en
+    <a href="/servicios">servicios de desarrollo de software</a>.
+  </p>
+</section>
+
+<section class="content-section" aria-labelledby="como-trabajamos">
+  <h2 id="como-trabajamos">Cómo trabajamos</h2>
+  <ol class="step-list">
+    <li>
+      <h3>Conversación inicial</h3>
+      <p>
+        Nos cuentas qué necesitas, quién lo va a usar y qué herramientas usas
+        hoy. Esa primera conversación no tiene costo.
+      </p>
+    </li>
+    <li>
+      <h3>Alcance y propuesta</h3>
+      <p>
+        Escribimos qué incluye el trabajo, en qué orden se construye y qué
+        queda fuera. Así nadie espera algo que no se acordó.
+      </p>
+    </li>
+    <li>
+      <h3>Desarrollo por entregas</h3>
+      <p>
+        Avanzamos en partes que ya se pueden probar. Puedes revisar el sistema
+        antes de que esté completo y cambiar de rumbo a tiempo.
+      </p>
+    </li>
+    <li>
+      <h3>Entrega y despliegue</h3>
+      <p>
+        Publicamos el sistema, configuramos el dominio y el HTTPS, y te
+        entregamos el acceso y la documentación para usarlo.
+      </p>
+    </li>
+    <li>
+      <h3>Ajustes posteriores</h3>
+      <p>
+        Después de la entrega corregimos lo que aparezca y acompañamos la
+        puesta en marcha. Los cambios nuevos se cotizan aparte.
+      </p>
+    </li>
+  </ol>
+</section>
+
+<section class="content-section" aria-labelledby="tecnologias">
+  <h2 id="tecnologias">Tecnologías con las que trabajamos</h2>
+  <p>
+    Elegimos herramientas conocidas y mantenidas, para que el sistema se pueda
+    seguir usando cuando el proyecto crezca.
+  </p>
+  <ul class="tech-list">
+    <li>Python y FastAPI para el backend y la automatización.</li>
+    <li>JavaScript, HTML y CSS para las interfaces, sin dependencias pesadas.</li>
+    <li>SQLite y bases de datos SQL para guardar la información.</li>
+    <li>Docker para publicar el sistema en servidores.</li>
+    <li>APIs de Telegram, WhatsApp y Discord para los bots.</li>
+    <li>Android para las aplicaciones móviles.</li>
+  </ul>
+</section>
+
+<section class="content-section" aria-labelledby="para-quien">
+  <h2 id="para-quien">Para quién desarrollamos software</h2>
+  <p>
+    Trabajamos con negocios pequeños y medianos, emprendedores y equipos que
+    gestionan pedidos, inventario, clientes o contenidos, y necesitan una
+    herramienta hecha a su medida. También con proyectos que quieren
+    automatizar tareas desde el primer día.
+  </p>
+  <p>
+    Atendemos en remoto. Puedes estar en La Habana, en otra provincia de Cuba
+    o fuera del país: la coordinación es por WhatsApp, Telegram o correo, y
+    las entregas se hacen por la misma vía.
+  </p>
+</section>
+
+<section class="content-section" aria-labelledby="por-que-medida">
+  <h2 id="por-que-medida">Por qué el software a medida importa en Cuba</h2>
+  <p>
+    En Cuba la conexión no siempre es rápida ni constante, y los equipos no
+    siempre son nuevos. Un sistema hecho a medida puede contar con eso desde el
+    principio: páginas ligeras, datos que se guardan en el equipo y
+    sincronización cuando vuelve la red.
+  </p>
+  <p>
+    También evita pagar por funciones que no usas. El sistema hace lo que tu
+    negocio necesita y nada más, y se puede ampliar por partes.
+  </p>
+</section>
+
+<section class="content-section content-cta" aria-labelledby="empezar">
+  <h2 id="empezar">Empezar un proyecto</h2>
+  <p>
+    Si tienes una idea o un proceso que te quita tiempo, escríbenos. Revisamos
+    el caso y te decimos qué se puede hacer, con qué prioridad y por dónde
+    empezar.
+  </p>
+  <div class="content-actions">
+    <a class="btn btn-primary" href="/contacto">Hablar con TechDev</a>
+    <a class="btn btn-soft" href="/servicios">Ver todos los servicios</a>
+  </div>
+</section>
+{% endblock %}

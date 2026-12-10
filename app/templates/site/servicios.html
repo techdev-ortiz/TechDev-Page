@@ -1,0 +1,132 @@
+{% extends "site/base.html" %}
+
+{% block content %}
+<nav class="breadcrumbs" aria-label="Ruta de navegación">
+  <ol>
+    <li><a href="/">Inicio</a></li>
+    <li aria-current="page">Servicios</li>
+  </ol>
+</nav>
+
+<header class="content-head">
+  <span class="eyebrow">Servicios</span>
+  <h1>Servicios de desarrollo de software a medida</h1>
+  <p class="lead">
+    En TechDev construimos el software que tu proyecto necesita: sitios y
+    sistemas web, programas de escritorio, bots de Telegram, APIs,
+    automatización con Python y el despliegue para que todo funcione en
+    producción. Trabajamos desde La Habana para clientes de Cuba y de otros
+    países.
+  </p>
+  <div class="content-actions">
+    <a class="btn btn-primary" href="/contacto">Contar mi proyecto</a>
+    <a class="btn btn-soft" href="/desarrollo-de-software-en-cuba">Cómo trabajamos</a>
+  </div>
+</header>
+
+<section class="content-section" aria-labelledby="web">
+  <h2 id="web">Aplicaciones web en Cuba</h2>
+  <p>
+    Diseñamos y programamos aplicaciones web para gestionar pedidos,
+    inventario, clientes o reservas desde el navegador, sin instalar nada. Cada
+    sistema incluye un panel de administración para que puedas cambiar el
+    contenido y los datos sin depender de un programador.
+  </p>
+  <ul class="feature-list">
+    <li>Diseño adaptado a móvil, tableta y computadora.</li>
+    <li>Base de datos propia y respaldos.</li>
+    <li>Acceso con contraseña para el personal.</li>
+    <li>Carga rápida en conexiones lentas.</li>
+  </ul>
+</section>
+
+<section class="content-section" aria-labelledby="escritorio">
+  <h2 id="escritorio">Aplicaciones de escritorio</h2>
+  <p>
+    Cuando el trabajo ocurre en una computadora y no siempre hay conexión, un
+    programa de escritorio es la mejor opción. Desarrollamos aplicaciones que
+    guardan los datos en el propio equipo y los sincronizan cuando vuelve la
+    red.
+  </p>
+  <p>
+    Son útiles para cajas, almacenes, talleres y oficinas donde se registran
+    movimientos durante todo el día. El programa se entrega con su instalador
+    y una guía corta de uso.
+  </p>
+</section>
+
+<section class="content-section" aria-labelledby="telegram">
+  <h2 id="telegram">Desarrollo de bots de Telegram</h2>
+  <p>
+    Un bot de Telegram atiende a tus clientes o a tu equipo dentro de una
+    aplicación que ya usan todos los días. Lo programamos para responder
+    preguntas frecuentes, mostrar un catálogo, tomar pedidos, enviar avisos o
+    moderar un grupo.
+  </p>
+  <ul class="feature-list">
+    <li>Menús y comandos con botones, sin escribir instrucciones.</li>
+    <li>Avisos automáticos de pedidos, pagos o incidencias.</li>
+    <li>Control de acceso por usuario o por grupo.</li>
+    <li>Conexión con tu base de datos o tu sistema web.</li>
+  </ul>
+  <p>
+    También desarrollamos bots para WhatsApp y Discord, con la misma idea:
+    quitar de en medio las respuestas repetidas.
+  </p>
+</section>
+
+<section class="content-section" aria-labelledby="apis">
+  <h2 id="apis">APIs y servicios backend</h2>
+  <p>
+    Si ya tienes una aplicación y necesitas que hable con otra, construimos la
+    API que falta: una puerta de entrada segura a tus datos para que tu web, tu
+    app móvil o tu bot lean y escriban la misma información.
+  </p>
+  <p>
+    Documentamos cada endpoint y dejamos ejemplos de uso para que cualquier
+    programador pueda integrarse sin adivinar.
+  </p>
+</section>
+
+<section class="content-section" aria-labelledby="automatizacion">
+  <h2 id="automatizacion">Automatización con Python</h2>
+  <p>
+    Python es nuestro lenguaje principal para automatizar tareas. Si cada
+    semana alguien copia datos entre hojas, prepara el mismo reporte o envía
+    los mismos avisos, ese trabajo se puede hacer solo.
+  </p>
+  <ul class="feature-list">
+    <li>Reportes generados a partir de tus datos.</li>
+    <li>Respaldos automáticos de archivos y bases de datos.</li>
+    <li>Sincronización entre sistemas que no se hablan entre sí.</li>
+    <li>Tareas programadas por hora, día o semana.</li>
+  </ul>
+</section>
+
+<section class="content-section" aria-labelledby="despliegue">
+  <h2 id="despliegue">Despliegue y puesta en producción</h2>
+  <p>
+    Un programa no sirve hasta que está publicado y funciona. Nos encargamos
+    del despliegue: servidor, dominio, certificado HTTPS, respaldos y
+    actualizaciones, con contenedores Docker para que el entorno sea el mismo
+    en tu equipo y en el servidor.
+  </p>
+  <p>
+    También revisamos sitios que ya están en línea para mejorar la velocidad,
+    la seguridad y el posicionamiento en buscadores.
+  </p>
+</section>
+
+<section class="content-section content-cta" aria-labelledby="pedir">
+  <h2 id="pedir">Cómo pedir una propuesta</h2>
+  <p>
+    Escríbenos por WhatsApp o por correo y cuéntanos qué necesitas, para quién
+    es y qué usas hoy. Con eso preparamos una propuesta con alcance y
+    prioridades; la primera conversación no tiene costo.
+  </p>
+  <div class="content-actions">
+    <a class="btn btn-primary" href="/contacto">Escribir a TechDev</a>
+    <a class="btn btn-soft" href="/">Ver aplicaciones disponibles</a>
+  </div>
+</section>
+{% endblock %}

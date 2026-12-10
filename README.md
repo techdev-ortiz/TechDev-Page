@@ -91,6 +91,18 @@ El volumen `techdev_data` guarda SQLite y las imágenes subidas, por lo que los
 cambios del panel sobreviven a reinicios y rebuilds (`docker compose down -v`
 sí borra los datos).
 
+## SEO y verificación de Google
+
+| Ajuste | Variable |
+| --- | --- |
+| URL canónica del sitio (canónicos, `robots.txt`, `sitemap.xml`, JSON-LD) | `TECHDEV_SITE_URL` (por defecto `https://techdev.cu`) |
+| Código de verificación de Search Console | `GOOGLE_SITE_VERIFICATION` |
+| Archivo con el código de verificación | `TECHDEV_GOOGLE_VERIFICATION_FILE` (por defecto `data/google-site-verification.txt`) |
+
+El `meta` de verificación solo se escribe cuando hay un código. Páginas de
+contenido indexables: `/servicios`, `/desarrollo-de-software-en-cuba` y
+`/contacto`; `/admin` y `/api/` quedan fuera de `robots.txt`.
+
 ## Panel de administración
 
 `/admin` pide la contraseña de `TECHDEV_PASSWORD`. Dentro puedes:

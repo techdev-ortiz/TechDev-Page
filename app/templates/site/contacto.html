@@ -1,0 +1,76 @@
+{% extends "site/base.html" %}
+
+{% block content %}
+<nav class="breadcrumbs" aria-label="Ruta de navegación">
+  <ol>
+    <li><a href="/">Inicio</a></li>
+    <li aria-current="page">Contacto</li>
+  </ol>
+</nav>
+
+<header class="content-head">
+  <span class="eyebrow">Contacto</span>
+  <h1>Contacto de TechDev</h1>
+  <p class="lead">
+    Escríbenos por WhatsApp o por correo y cuéntanos qué necesitas. Respondemos
+    desde La Habana y atendemos proyectos de cualquier lugar.
+  </p>
+</header>
+
+<section class="contact-panel" aria-labelledby="canales">
+  <h2 id="canales">Canales directos</h2>
+  <div class="contact-options">
+    <article class="contact-option">
+      <h3>WhatsApp</h3>
+      <p class="contact-value">
+        <a href="{{ contacts.whatsapp_href }}" target="_blank" rel="noopener noreferrer">+53 51258217</a>
+      </p>
+      <p class="muted">
+        La vía más rápida. El enlace abre el chat con el mensaje ya escrito.
+      </p>
+      <a class="btn btn-primary btn-sm" href="{{ contacts.whatsapp_href }}" target="_blank" rel="noopener noreferrer">
+        Abrir chat de WhatsApp
+      </a>
+    </article>
+
+    <article class="contact-option">
+      <h3>Correo</h3>
+      <p class="contact-value">
+        <a href="mailto:{{ contacts.email }}">{{ contacts.email }}</a>
+      </p>
+      <p class="muted">
+        Mejor si tienes un documento, una lista de requisitos o capturas de
+        pantalla que mostrar.
+      </p>
+      <a class="btn btn-soft btn-sm" href="mailto:{{ contacts.email }}?subject=Consulta%20a%20TechDev">
+        Escribir un correo
+      </a>
+    </article>
+  </div>
+</section>
+
+<section class="content-section" aria-labelledby="que-contar">
+  <h2 id="que-contar">Qué nos ayuda a responderte mejor</h2>
+  <ul class="feature-list">
+    <li>Qué problema quieres resolver y quién lo va a usar.</li>
+    <li>Qué usas hoy: hojas de cálculo, cuadernos, otro sistema.</li>
+    <li>Si ya tienes dominio, servidor o una aplicación en marcha.</li>
+    <li>Para cuándo lo necesitas, si hay una fecha importante.</li>
+  </ul>
+  <p>
+    Con esos datos podemos decirte si tu idea se resuelve con una web, un
+    programa de escritorio, un bot de Telegram o una combinación. Si quieres
+    ver el detalle antes de escribir, revisa
+    <a href="/servicios">los servicios</a> o
+    <a href="/desarrollo-de-software-en-cuba">cómo trabajamos</a>.
+  </p>
+</section>
+
+<section class="content-section content-cta" aria-labelledby="ubicacion">
+  <h2 id="ubicacion">Dónde estamos</h2>
+  <p>
+    TechDev trabaja desde La Habana, Cuba. No tenemos local abierto al público:
+    el primer contacto y todo el trabajo se hacen en línea.
+  </p>
+</section>
+{% endblock %}

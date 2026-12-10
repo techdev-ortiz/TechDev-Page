@@ -5,14 +5,30 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#050506">
-  <title>TechDev · Software a medida</title>
-  <meta name="description" content="Desarrollo de sitios web, aplicaciones Android, bots de WhatsApp, Telegram y Discord, y sistemas de automatización. Proyectos a medida con TechDev.">
+  <title>{{ page_title }}</title>
+  <meta name="description" content="{{ page_description }}">
+  <link rel="canonical" href="{{ canonical }}">
+  <meta name="robots" content="index, follow">
+  {% if google_verification %}<meta name="google-site-verification" content="{{ google_verification }}">{% endif %}
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="TechDev">
+  <meta property="og:locale" content="es_ES">
+  <meta property="og:title" content="{{ page_title }}">
+  <meta property="og:description" content="{{ page_description }}">
+  <meta property="og:url" content="{{ canonical }}">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="{{ page_title }}">
+  <meta name="twitter:description" content="{{ page_description }}">
+  {% for item in jsonld %}
+  <script type="application/ld+json">{{ item | tojson }}</script>
+  {% endfor %}
   <link rel="preload" href="/static/fonts/plus-jakarta-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/static/fonts/jetbrains-mono-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/static/css/main.css?v={{ asset_version }}">
   <link rel="icon" href="/static/img/favicon.svg" type="image/svg+xml">
 </head>
 <body>
+  <a class="skip-link" href="#panel-servicios">Saltar al contenido</a>
   <div class="boot" id="boot" aria-hidden="true">
     <div class="boot-center">
       <span class="boot-mark">TD</span>
@@ -67,8 +83,8 @@
       <header class="page-head">
         <div>
           <span class="eyebrow">Servicios</span>
-          <h1>Software a medida, sin plantillas</h1>
-          <p class="muted">Desarrollamos sitios web, aplicaciones Android, bots y sistemas de automatización pensados para lo que tu proyecto necesita de verdad.</p>
+          <h1>Desarrollo de software a medida en Cuba</h1>
+          <p class="muted">Somos TechDev, un equipo de programadores en La Habana. Desarrollamos aplicaciones web y de escritorio, bots de Telegram y sistemas de automatización pensados para lo que tu proyecto necesita de verdad.</p>
         </div>
       </header>
 
@@ -94,7 +110,7 @@
       <header class="page-head">
         <div>
           <span class="eyebrow">Aplicaciones</span>
-          <h1>Programas listos para tu día a día</h1>
+          <h2 class="page-title">Programas listos para tu día a día</h2>
           <p class="muted">Aplicaciones que desarrollamos y puedes adquirir. Cada ficha muestra su tipo, su precio y la vía para contactarnos.</p>
         </div>
       </header>
@@ -110,7 +126,7 @@
       <header class="page-head">
         <div>
           <span class="eyebrow">Blog</span>
-          <h1>Notas, guías y novedades</h1>
+          <h2 class="page-title">Notas, guías y novedades</h2>
           <p class="muted">Lo que aprendemos construyendo software, explicado sin tecnicismos.</p>
         </div>
       </header>
@@ -126,7 +142,7 @@
       <header class="page-head">
         <div>
           <span class="eyebrow">Contactos</span>
-          <h1>Hablemos de tu proyecto</h1>
+          <h2 class="page-title">Hablemos de tu proyecto</h2>
           <p class="muted">Elige el canal que prefieras. Respondemos lo antes posible y sin compromiso.</p>
         </div>
       </header>
@@ -148,6 +164,24 @@
         </div>
       </div>
     </section>
+
+    <section class="content-links" aria-labelledby="mas-techdev">
+      <h2 id="mas-techdev">Más sobre TechDev</h2>
+      <ul class="content-links__list">
+        <li>
+          <a href="/servicios">Servicios de desarrollo de software</a>
+          <span>Aplicaciones web y de escritorio, bots de Telegram, APIs, automatización y despliegue.</span>
+        </li>
+        <li>
+          <a href="/desarrollo-de-software-en-cuba">Desarrollo de software en Cuba</a>
+          <span>Cómo trabajamos, qué tecnologías usamos y para quién construimos.</span>
+        </li>
+        <li>
+          <a href="/contacto">Contacto</a>
+          <span>WhatsApp y correo para contarnos tu proyecto.</span>
+        </li>
+      </ul>
+    </section>
   </main>
 
   <footer class="footer">
@@ -164,8 +198,11 @@
         <a href="#aplicaciones" data-tab-link="aplicaciones">Aplicaciones</a>
         <a href="#blog" data-tab-link="blog">Blog</a>
         <a href="#contactos" data-tab-link="contactos">Contactos</a>
+        <a href="/servicios">Todos los servicios</a>
+        <a href="/desarrollo-de-software-en-cuba">Desarrollo en Cuba</a>
+        <a href="/contacto">Contacto</a>
       </nav>
-      <p class="footer-meta">© {{ year }} TechDev · <a href="/admin" rel="nofollow">Panel</a></p>
+      <p class="footer-meta">© {{ year }} TechDev · La Habana, Cuba · <a href="/admin" rel="nofollow">Panel</a></p>
     </div>
   </footer>
 

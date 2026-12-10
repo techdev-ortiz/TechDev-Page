@@ -64,6 +64,21 @@ body.has-dialog { overflow: hidden; }
 
 a { color: var(--accent-2); text-decoration: none; transition: color 0.16s ease; }
 a:hover { color: #b6dbf7; }
+:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 3px; }
+
+.skip-link {
+  position: absolute;
+  top: -60px;
+  left: 12px;
+  z-index: 300;
+  padding: 9px 14px;
+  border-radius: 8px;
+  background: #0e1114;
+  color: var(--text);
+  border: 1px solid var(--accent-line);
+  font-size: 0.85rem;
+}
+.skip-link:focus { top: 10px; color: var(--text); }
 p { margin: 0 0 10px; }
 h1, h2, h3 { margin: 0 0 6px; line-height: 1.25; letter-spacing: -0.018em; font-weight: 600; }
 h1 { font-size: 1.72rem; }
@@ -288,6 +303,38 @@ code, .mono {
 }
 .page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 18px; flex-wrap: wrap; }
 .page-head p { margin: 0; max-width: 720px; }
+/* Los paneles ocultos usan h2 con el tamaño del título: solo hay un h1 por página. */
+.page-head .page-title { font-size: 1.72rem; margin: 0 0 6px; letter-spacing: -0.018em; }
+@media (max-width: 640px) {
+  .page-head .page-title { font-size: 1.34rem; }
+}
+
+/* ------------------------------------------- enlaces a páginas de contenido */
+.content-links { display: flex; flex-direction: column; gap: 12px; }
+.content-links h2 { font-size: 1.02rem; margin: 0; }
+.content-links__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.content-links__list li {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.content-links__list a { color: var(--text); font-weight: 600; font-size: 0.9rem; }
+.content-links__list a:hover { color: var(--accent-2); text-decoration: underline; }
+.content-links__list span { color: var(--muted); font-size: 0.82rem; }
+@media (max-width: 760px) {
+  .content-links__list { grid-template-columns: 1fr; }
+}
 .eyebrow {
   display: inline-block;
   text-transform: uppercase;

@@ -43,6 +43,15 @@ class Settings:
         self.base_url: str = os.getenv(
             "APP_BASE_URL", "http://localhost:4300"
         ).rstrip("/")
+        # URL pública del sitio: se usa en canónicos, sitemap y datos JSON-LD.
+        # Se puede cambiar con TECHDEV_SITE_URL sin tocar el código.
+        self.site_url: str = (
+            os.getenv("TECHDEV_SITE_URL", "").strip().rstrip("/")
+            or "https://techdev.cu"
+        )
+        self.google_verification_file: Path = _resolve_path(
+            "TECHDEV_GOOGLE_VERIFICATION_FILE", "data/google-site-verification.txt"
+        )
         self.session_hours: int = _int_env("TECHDEV_SESSION_HOURS", 12)
         self.max_upload_mb: int = _int_env("TECHDEV_MAX_UPLOAD_MB", 5)
         self.max_images: int = 8
@@ -51,6 +60,17 @@ class Settings:
     @property
     def admin_ready(self) -> bool:
         return bool(self.password)
+
+    @property
+    def google_verification(self) -> str:
+        """Código de Search Console: variable de entorno o archivo de texto."""
+        env_value = os.getenv("GOOGLE_SITE_VERIFICATION", "").strip()
+        if env_value:
+            return env_value
+        try:
+            return self.google_verification_file.read_text(encoding="utf-8").strip()
+        except OSError:
+            return ""
 
     def ensure_dirs(self) -> None:
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
