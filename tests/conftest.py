@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 TMP_DIR = Path(tempfile.mkdtemp(prefix="techdev-tests-"))
-os.environ["TECHDEV_PASSWORD"] = "clave-de-prueba"
+os.environ["TECHDEV_ALLOWED_EMAIL"] = "dueno@example.com"
 os.environ["TECHDEV_SESSION_SECRET"] = "secreto-de-prueba"
 os.environ["TECHDEV_DB_PATH"] = str(TMP_DIR / "app.db")
 os.environ["TECHDEV_UPLOAD_DIR"] = str(TMP_DIR / "uploads")
@@ -20,13 +20,29 @@ from fastapi.testclient import TestClient  # noqa: E402
 from app.db import get_conn, init_db  # noqa: E402
 from app.main import app  # noqa: E402
 
-PASSWORD = "clave-de-prueba"
-TABLES = ("images", "services", "apps", "posts", "settings")
+ALLOWED_EMAIL = "dueno@example.com"
+TABLES = ("images", "services", "apps", "posts", "settings", "login_codes")
 
 
 @pytest.fixture()
-def client():
+def outbox(monkeypatch):
+    """Captura los códigos en lugar de enviarlos por SMTP."""
+    sent: list[tuple[str, str]] = []
+
+    def fake_send(to: str, code: str) -> bool:
+        sent.append((to, code))
+        return True
+
+    monkeypatch.setattr("app.routers.admin.send_login_code", fake_send)
+    return sent
+
+
+@pytest.fixture()
+def client(outbox):
     """Vacía el contenido antes de cada prueba; el arranque siembra de nuevo."""
+    from app.auth import reset_rate_limits
+
+    reset_rate_limits()
     init_db()
     with get_conn() as conn:
         for table in TABLES:
@@ -35,15 +51,27 @@ def client():
         yield test_client
 
 
-@pytest.fixture()
-def admin(client):
+def login(client, outbox, email: str = ALLOWED_EMAIL):
+    """Pide un código al correo autorizado y entra con él."""
+    outbox.clear()
+    start = client.post(
+        "/admin/login", data={"email": email}, follow_redirects=False
+    )
+    assert start.status_code == 303
+    assert len(outbox) == 1
     response = client.post(
-        "/admin/login",
-        data={"password": PASSWORD},
+        "/admin/login/code",
+        data={"email": email, "code": outbox[-1][1]},
         follow_redirects=False,
     )
     assert response.status_code == 303
+    assert response.headers["location"] == "/admin"
     return client
+
+
+@pytest.fixture()
+def admin(client, outbox):
+    return login(client, outbox)
 
 
 @pytest.fixture()

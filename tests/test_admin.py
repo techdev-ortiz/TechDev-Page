@@ -15,12 +15,123 @@ def test_admin_requires_session(client):
     assert client.post("/admin/api/services", json={"title": "X"}).status_code == 401
 
 
-def test_login_rejects_wrong_password(client):
+def test_login_page_has_email_only(client):
+    page = client.get("/admin/login")
+    assert page.status_code == 200
+    assert 'name="email"' in page.text
+    assert 'type="password"' not in page.text
+    assert "Iniciar sesión" in page.text
+
+
+def test_unknown_email_gets_same_answer(client, outbox):
     response = client.post(
-        "/admin/login", data={"password": "incorrecta"}, follow_redirects=False
+        "/admin/login", data={"email": "otro@example.com"}, follow_redirects=False
     )
     assert response.status_code == 303
-    assert response.headers["location"].endswith("error=1")
+    assert "step=code" in response.headers["location"]
+    assert "sent=1" in response.headers["location"]
+    assert outbox == []
+
+
+def test_code_flow_creates_long_session(client, outbox):
+    response = client.post(
+        "/admin/login", data={"email": "dueno@example.com"}, follow_redirects=False
+    )
+    assert "step=code" in response.headers["location"]
+    assert len(outbox) == 1
+    assert outbox[0][1].isdigit() and len(outbox[0][1]) == 6
+
+    verified = client.post(
+        "/admin/login/code",
+        data={"email": "dueno@example.com", "code": outbox[0][1]},
+        follow_redirects=False,
+    )
+    assert verified.status_code == 303
+    assert verified.headers["location"] == "/admin"
+    cookie = verified.headers["set-cookie"].lower()
+    assert "max-age=31536000" in cookie
+    assert "httponly" in cookie
+    assert client.get("/admin").status_code == 200
+
+
+def test_code_is_single_use(client, outbox):
+    client.post("/admin/login", data={"email": "dueno@example.com"}, follow_redirects=False)
+    code = outbox[0][1]
+    first = client.post(
+        "/admin/login/code",
+        data={"email": "dueno@example.com", "code": code},
+        follow_redirects=False,
+    )
+    assert first.headers["location"] == "/admin"
+    client.post("/admin/logout", follow_redirects=False)
+    second = client.post(
+        "/admin/login/code",
+        data={"email": "dueno@example.com", "code": code},
+        follow_redirects=False,
+    )
+    assert "error=used" in second.headers["location"]
+    assert client.get("/admin/api/data").status_code == 401
+
+
+def test_code_locks_after_five_attempts(client, outbox):
+    client.post("/admin/login", data={"email": "dueno@example.com"}, follow_redirects=False)
+    code = outbox[0][1]
+    wrong = "000000" if code != "000000" else "111111"
+    for _ in range(5):
+        response = client.post(
+            "/admin/login/code",
+            data={"email": "dueno@example.com", "code": wrong},
+            follow_redirects=False,
+        )
+    assert "error=locked" in response.headers["location"]
+    good = client.post(
+        "/admin/login/code",
+        data={"email": "dueno@example.com", "code": code},
+        follow_redirects=False,
+    )
+    assert "error=locked" in good.headers["location"]
+
+
+def test_code_expires_after_ten_minutes(client, outbox):
+    from app.db import get_conn
+
+    client.post("/admin/login", data={"email": "dueno@example.com"}, follow_redirects=False)
+    code = outbox[0][1]
+    with get_conn() as conn:
+        conn.execute("UPDATE login_codes SET expires_at = expires_at - 601")
+    response = client.post(
+        "/admin/login/code",
+        data={"email": "dueno@example.com", "code": code},
+        follow_redirects=False,
+    )
+    assert "error=expired" in response.headers["location"]
+    assert client.get("/admin/api/data").status_code == 401
+
+
+def test_send_rate_limited_per_email(client, outbox):
+    for _ in range(3):
+        client.post("/admin/login", data={"email": "dueno@example.com"}, follow_redirects=False)
+    assert len(outbox) == 3
+    blocked = client.post(
+        "/admin/login", data={"email": "dueno@example.com"}, follow_redirects=False
+    )
+    assert "error=limit" in blocked.headers["location"]
+    assert len(outbox) == 3
+
+
+def test_send_rate_limited_per_ip(client, outbox):
+    for index in range(3):
+        client.post(
+            "/admin/login",
+            data={"email": f"otro{index}@example.com"},
+            follow_redirects=False,
+        )
+    assert outbox == []
+    blocked = client.post(
+        "/admin/login", data={"email": "dueno@example.com"}, follow_redirects=False
+    )
+    assert "error=limit" in blocked.headers["location"]
+    assert outbox == []
 
 
 def test_login_and_logout(admin):

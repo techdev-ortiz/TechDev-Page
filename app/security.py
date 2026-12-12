@@ -1,12 +1,10 @@
-"""Autenticación del panel, firma de cookies y protección contra fuerza bruta."""
+"""Sesión del panel firmada en cookie y comprobación de origen."""
 
 from __future__ import annotations
 
 import hashlib
 import hmac
 import time
-from collections import defaultdict, deque
-from threading import Lock
 from urllib.parse import urlparse
 
 from fastapi import HTTPException, Request, status
@@ -14,11 +12,7 @@ from fastapi import HTTPException, Request, status
 from .config import settings
 
 SESSION_COOKIE = "td_admin"
-
-MAX_ATTEMPTS = 8
-ATTEMPT_WINDOW = 600  # segundos
-_attempts: dict[str, deque[float]] = defaultdict(deque)
-_attempts_lock = Lock()
+SESSION_MAX_AGE = settings.session_days * 86400
 
 
 def _sign(payload: str) -> str:
@@ -44,15 +38,7 @@ def verify_session_token(token: str | None) -> bool:
         return False
     if not hmac.compare_digest(signature, _sign(issued)):
         return False
-    return (time.time() - issued_ts) < settings.session_hours * 3600
-
-
-def check_password(candidate: str) -> bool:
-    if not settings.admin_ready:
-        return False
-    return hmac.compare_digest(
-        candidate.encode("utf-8"), settings.password.encode("utf-8")
-    )
+    return (time.time() - issued_ts) < SESSION_MAX_AGE
 
 
 def client_key(request: Request) -> str:
@@ -60,28 +46,6 @@ def client_key(request: Request) -> str:
     if forwarded:
         return forwarded.split(",")[0].strip()
     return request.client.host if request.client else "desconocido"
-
-
-def is_locked_out(request: Request) -> bool:
-    key = client_key(request)
-    now = time.time()
-    with _attempts_lock:
-        bucket = _attempts[key]
-        while bucket and now - bucket[0] > ATTEMPT_WINDOW:
-            bucket.popleft()
-        return len(bucket) >= MAX_ATTEMPTS
-
-
-def register_failed_attempt(request: Request) -> None:
-    key = client_key(request)
-    with _attempts_lock:
-        _attempts[key].append(time.time())
-
-
-def clear_attempts(request: Request) -> None:
-    key = client_key(request)
-    with _attempts_lock:
-        _attempts.pop(key, None)
 
 
 def is_authenticated(request: Request) -> bool:

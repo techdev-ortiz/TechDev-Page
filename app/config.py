@@ -9,8 +9,8 @@ from pathlib import Path
 BASE_DIR = Path(__file__).resolve().parent
 PROJECT_ROOT = BASE_DIR.parent
 
-DEFAULT_PASSWORD = "cambiar-esta-clave"
-ASSET_VERSION = "2.2.0"
+DEFAULT_ALLOWED_EMAIL = "alejandro.techdev@proton.me"
+ASSET_VERSION = "2.3.0"
 
 
 def _resolve_path(env_name: str, default: str) -> Path:
@@ -32,11 +32,13 @@ class Settings:
     """Ajustes del sitio y del panel, resolviendo rutas relativas al proyecto."""
 
     def __init__(self) -> None:
-        self.password: str = os.getenv("TECHDEV_PASSWORD", "").strip()
-        self.default_password_in_use: bool = self.password == DEFAULT_PASSWORD
+        # Correo autorizado para entrar al panel. Nunca se escribe en el código.
+        self.allowed_email: str = (
+            os.getenv("TECHDEV_ALLOWED_EMAIL", DEFAULT_ALLOWED_EMAIL).strip().lower()
+        )
         raw_secret = os.getenv("TECHDEV_SESSION_SECRET", "").strip()
         self.session_secret: str = raw_secret or hashlib.sha256(
-            f"techdev-session::{self.password or 'sin-clave'}".encode("utf-8")
+            f"techdev-session::{self.allowed_email or 'sin-correo'}".encode("utf-8")
         ).hexdigest()
         self.db_path: Path = _resolve_path("TECHDEV_DB_PATH", "data/app.db")
         self.upload_dir: Path = _resolve_path("TECHDEV_UPLOAD_DIR", "data/uploads")
@@ -52,14 +54,29 @@ class Settings:
         self.google_verification_file: Path = _resolve_path(
             "TECHDEV_GOOGLE_VERIFICATION_FILE", "data/google-site-verification.txt"
         )
-        self.session_hours: int = _int_env("TECHDEV_SESSION_HOURS", 12)
+        self.session_days: int = _int_env("TECHDEV_SESSION_DAYS", 365)
         self.max_upload_mb: int = _int_env("TECHDEV_MAX_UPLOAD_MB", 5)
         self.max_images: int = 8
         self.asset_version: str = ASSET_VERSION
+        # Envío de códigos por SMTP. Sin clave, el código va al registro local.
+        self.smtp_host: str = os.getenv("TECHDEV_SMTP_HOST", "").strip()
+        self.smtp_port: int = _int_env("TECHDEV_SMTP_PORT", 587)
+        self.smtp_user: str = os.getenv("TECHDEV_SMTP_USER", "").strip()
+        self.smtp_password: str = os.getenv("TECHDEV_SMTP_PASSWORD", "").strip()
+        self.smtp_security: str = (
+            os.getenv("TECHDEV_SMTP_SECURITY", "starttls").strip().lower()
+        )
+        self.smtp_from: str = (
+            os.getenv("TECHDEV_SMTP_FROM", "").strip() or self.allowed_email
+        )
 
     @property
     def admin_ready(self) -> bool:
-        return bool(self.password)
+        return bool(self.allowed_email)
+
+    @property
+    def smtp_ready(self) -> bool:
+        return bool(self.smtp_host and self.smtp_password)
 
     @property
     def google_verification(self) -> str:

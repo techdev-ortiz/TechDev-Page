@@ -25,11 +25,11 @@ async def lifespan(_: FastAPI):
     seed_defaults()
     if not settings.admin_ready:
         logger.warning(
-            "TECHDEV_PASSWORD no está definida: el panel /admin permanecerá bloqueado."
+            "TECHDEV_ALLOWED_EMAIL no está definida: el panel /admin permanecerá bloqueado."
         )
-    elif settings.default_password_in_use:
+    if not settings.smtp_ready:
         logger.warning(
-            "TECHDEV_PASSWORD usa el valor de ejemplo. Cámbiala antes de publicar."
+            "SMTP sin configurar: los códigos de acceso se escriben en este registro."
         )
     logger.info("TechDev listo · base de datos: %s", settings.db_path)
     yield
@@ -38,7 +38,7 @@ async def lifespan(_: FastAPI):
 app = FastAPI(
     title="TechDev",
     description="Servicios de desarrollo de software, aplicaciones y blog.",
-    version="2.2.0",
+    version="2.3.0",
     lifespan=lifespan,
     docs_url=None,
     redoc_url=None,

@@ -38,9 +38,12 @@ gris como **AGOTADO**. Cualquier otro texto se muestra tal cual.
 
 ```bash
 uv sync
-export TECHDEV_PASSWORD=clave-local
+export TECHDEV_ALLOWED_EMAIL=alejandro.techdev@proton.me
 uv run uvicorn app.main:app --reload --host 0.0.0.0 --port 4300
 ```
+
+Sin SMTP configurado, el código de acceso aparece en el registro del servidor
+con el aviso `Código de acceso para ...`.
 
 Si modificas dependencias:
 
@@ -65,10 +68,14 @@ la autenticación, la subida de imágenes y el conversor Markdown.
    cp .env.example .env
    ```
 
-2. Define al menos una contraseña segura:
+2. Define el correo autorizado y el SMTP:
 
    ```env
-   TECHDEV_PASSWORD=una-clave-larga-y-segura
+   TECHDEV_ALLOWED_EMAIL=alejandro.techdev@proton.me
+   TECHDEV_SMTP_HOST=smtp.protonmail.ch
+   TECHDEV_SMTP_PORT=587
+   TECHDEV_SMTP_USER=alejandro.techdev@proton.me
+   TECHDEV_SMTP_PASSWORD=una-clave-de-aplicacion
    APP_BASE_URL=https://tu-dominio.com
    PORT=4300
    ```
@@ -106,7 +113,10 @@ La imagen para compartir es `app/static/img/og-techdev.jpg` (1200x630).
 
 ## Panel de administración
 
-`/admin` pide la contraseña de `TECHDEV_PASSWORD`. Dentro puedes:
+`/admin` pide un correo y envía un código de 6 cifras al correo autorizado
+(`TECHDEV_ALLOWED_EMAIL`). El código caduca en 10 minutos, se usa una sola vez
+y admite 5 intentos. Se pueden pedir 3 códigos por minuto por correo e IP. La
+sesión dura un año. Dentro puedes:
 
 - **Servicios:** crear, editar, ordenar, ocultar y eliminar tarjetas; subir una
   imagen o indicar una URL; definir el enlace de acceso.
@@ -151,7 +161,9 @@ El panel usa `/admin/api/*` con la cookie de sesión firmada.
 │   ├── store.py             # servicios, aplicaciones, blog y contactos
 │   ├── seed.py              # contenido inicial de ejemplo
 │   ├── markdown.py          # Markdown seguro para el blog y las aplicaciones
-│   ├── security.py          # sesión, firma y anti fuerza bruta
+│   ├── security.py          # sesión firmada y comprobación de origen
+│   ├── auth.py              # códigos de acceso de un solo uso
+│   ├── mailer.py            # envío del código por SMTP
 │   ├── routers/
 │   │   ├── site.py          # webapp y API pública
 │   │   └── admin.py         # login, CRUD y subidas
@@ -166,10 +178,13 @@ El panel usa `/admin/api/*` con la cookie de sesión firmada.
 
 ## Seguridad
 
-- Cambia `TECHDEV_PASSWORD` y define `TECHDEV_SESSION_SECRET` antes de publicar.
+- Define `TECHDEV_ALLOWED_EMAIL`, `TECHDEV_SESSION_SECRET` y el SMTP antes de publicar.
+- Sin `TECHDEV_SMTP_PASSWORD`, el código de acceso se escribe en el registro del
+  servidor: úsalo solo en desarrollo.
 - Publica detrás de HTTPS y pasa las cabeceras `X-Forwarded-*`; Uvicorn arranca
   con `--proxy-headers`.
-- El panel limita los intentos de acceso, usa cookie `HttpOnly`/`SameSite=Lax`
-  y rechaza escrituras desde otros orígenes.
+- El panel usa códigos de un solo uso, limita los envíos y los intentos, guarda
+  solo el hash del código y usa cookie `HttpOnly`/`SameSite=Lax` durante un año.
+  También rechaza escrituras desde otros orígenes.
 - El Markdown del blog y de las aplicaciones escapa todo el HTML y solo permite
   enlaces `http`, `https`, `mailto` y `tel`.

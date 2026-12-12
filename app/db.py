@@ -57,7 +57,20 @@ CREATE TABLE IF NOT EXISTS settings (
     value TEXT NOT NULL DEFAULT ''
 );
 
+CREATE TABLE IF NOT EXISTS login_codes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    email TEXT NOT NULL,
+    code_hash TEXT NOT NULL,
+    ip TEXT NOT NULL DEFAULT '',
+    created_at INTEGER NOT NULL,
+    expires_at INTEGER NOT NULL,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    used INTEGER NOT NULL DEFAULT 0
+);
+
 CREATE INDEX IF NOT EXISTS idx_images_owner ON images(scope, owner_id, sort_order);
+CREATE INDEX IF NOT EXISTS idx_login_codes_email ON login_codes(email, id);
+CREATE INDEX IF NOT EXISTS idx_login_codes_ip ON login_codes(ip, created_at);
 """
 
 # Tablas de la versión anterior: el rediseño parte de cero.

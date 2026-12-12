@@ -327,6 +327,37 @@ input:focus, select:focus, textarea:focus {
 .login-card .alert { text-align: left; margin-bottom: 12px; font-size: 0.79rem; }
 .login-form { text-align: left; }
 .login-foot { margin: 18px 0 0; }
+.login-submit { width: 100%; margin-top: 14px; justify-content: center; }
+.code-input {
+  height: 50px;
+  border-radius: 12px;
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 1.35rem;
+  letter-spacing: 0.42em;
+  text-align: center;
+  padding: 0 12px;
+}
+.login-resend { margin-top: 14px; text-align: center; }
+.link-button {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.79rem;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.link-button:hover { color: var(--text); }
+.login-back {
+  display: inline-block;
+  margin-top: 10px;
+  color: var(--muted);
+  font-size: 0.79rem;
+  text-decoration: none;
+}
+.login-back:hover { color: var(--text); }
 .input-wrap { position: relative; }
 .input-wrap input { height: 50px; padding: 0 56px 0 14px; border-radius: 12px; }
 .input-arrow {

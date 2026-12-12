@@ -3,20 +3,30 @@
 from __future__ import annotations
 
 import uuid
+from urllib.parse import urlencode
 
-from fastapi import APIRouter, File, HTTPException, Request, UploadFile
+from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 
+from ..auth import (
+    STATUS_OK,
+    clear_codes,
+    is_allowed_email,
+    issue_code,
+    normalize_email,
+    register_send,
+    sends_blocked,
+    verify_code,
+)
 from ..config import BASE_DIR, settings
+from ..mailer import send_login_code
 from ..security import (
     SESSION_COOKIE,
-    check_password,
-    clear_attempts,
+    SESSION_MAX_AGE,
+    client_key,
     create_session_token,
     is_authenticated,
-    is_locked_out,
-    register_failed_attempt,
     require_admin,
     same_origin,
 )
@@ -47,11 +57,35 @@ ALLOWED_IMAGE_TYPES = {
     "image/gif": ".gif",
 }
 LOGIN_ERRORS = {
-    "1": "La contraseña no es correcta. Inténtalo de nuevo.",
-    "locked": "Demasiados intentos fallidos. Espera unos minutos y vuelve a probar.",
-    "setup": "El panel está bloqueado: falta definir TECHDEV_PASSWORD en el servidor.",
-    "empty": "Escribe la contraseña del panel.",
+    "empty_email": "Escribe tu correo.",
+    "empty_code": "Escribe el código de 6 cifras.",
+    "limit": "Espera un minuto antes de pedir otro código.",
+    "invalid": "El código no es correcto. Revísalo o pide uno nuevo.",
+    "expired": "El código caducó. Pide uno nuevo.",
+    "used": "Ese código ya se usó. Pide uno nuevo.",
+    "locked": "Se agotaron los intentos de este código. Pide uno nuevo.",
+    "send": "No se pudo enviar el correo. Inténtalo de nuevo en un momento.",
 }
+LOGIN_NOTICE = (
+    "Si el correo está autorizado, te enviamos un código de 6 cifras. "
+    "Caduca en 10 minutos."
+)
+
+
+def _mask_email(email: str) -> str:
+    local, _, domain = email.partition("@")
+    if not local or not domain:
+        return email
+    return f"{local[0]}***@{domain}"
+
+
+def _code_step(email: str, *, error: str = "", sent: bool = False) -> RedirectResponse:
+    params = urlencode({"step": "code", "email": email})
+    if error:
+        params += "&" + urlencode({"error": error})
+    elif sent:
+        params += "&sent=1"
+    return RedirectResponse(f"/admin/login?{params}", status_code=303)
 
 
 def _guard(request: Request) -> None:
@@ -77,39 +111,79 @@ def _require_title(payload: dict) -> None:
 
 # --------------------------------------------------------------------- sesión
 @router.get("/admin/login", response_class=HTMLResponse)
-def login_page(request: Request, error: str = "") -> HTMLResponse:
+def login_page(
+    request: Request,
+    step: str = "",
+    email: str = "",
+    error: str = "",
+    sent: str = "",
+) -> HTMLResponse:
     if is_authenticated(request):
         return RedirectResponse("/admin", status_code=303)
-    return templates.TemplateResponse(
+    email = normalize_email(email)
+    current_step = "code" if step == "code" else "email"
+    response = templates.TemplateResponse(
         request=request,
         name="admin/login.html",
         context={
+            "step": current_step,
+            "email": email,
+            "masked_email": _mask_email(email),
             "error": LOGIN_ERRORS.get(error, ""),
+            "notice": LOGIN_NOTICE if (sent and not error) else "",
             "admin_ready": settings.admin_ready,
-            "default_password": settings.default_password_in_use,
             "asset_version": settings.asset_version,
         },
     )
+    response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 @router.post("/admin/login")
-async def login_submit(request: Request) -> RedirectResponse:
-    if is_locked_out(request):
-        return RedirectResponse("/admin/login?error=locked", status_code=303)
-    form = await request.form()
-    password = str(form.get("password") or "")
-    if not password:
-        return RedirectResponse("/admin/login?error=empty", status_code=303)
-    if not check_password(password):
-        register_failed_attempt(request)
-        return RedirectResponse("/admin/login?error=1", status_code=303)
+def login_submit(request: Request, email: str = Form("")) -> RedirectResponse:
+    email = normalize_email(email)
+    if not email or "@" not in email:
+        return _code_step(email, error="empty_email")
+    ip = client_key(request)
+    allowed = is_allowed_email(email)
+    if sends_blocked(email, ip):
+        # El correo no autorizado recibe siempre la misma respuesta genérica.
+        return _code_step(email, error="limit") if allowed else _code_step(
+            email, sent=True
+        )
+    register_send(email, ip)
 
-    clear_attempts(request)
+    # Misma respuesta si el correo no está autorizado: no se revela nada.
+    if not allowed:
+        return _code_step(email, sent=True)
+
+    code = issue_code(email, ip)
+    if not send_login_code(email, code) and settings.smtp_ready:
+        clear_codes(email)
+        return _code_step(email, error="send")
+    return _code_step(email, sent=True)
+
+
+@router.post("/admin/login/code")
+def login_verify(
+    request: Request, email: str = Form(""), code: str = Form("")
+) -> RedirectResponse:
+    email = normalize_email(email)
+    digits = "".join(ch for ch in code if ch.isdigit())
+    if not digits:
+        return _code_step(email, error="empty_code")
+    if not is_allowed_email(email):
+        return _code_step(email, error="invalid")
+
+    status, _ = verify_code(email, digits)
+    if status != STATUS_OK:
+        return _code_step(email, error=status)
+
     response = RedirectResponse("/admin", status_code=303)
     response.set_cookie(
         SESSION_COOKIE,
         create_session_token(),
-        max_age=settings.session_hours * 3600,
+        max_age=SESSION_MAX_AGE,
         httponly=True,
         samesite="lax",
         path="/",
@@ -133,7 +207,6 @@ def dashboard(request: Request) -> HTMLResponse:
         name="admin/index.html",
         context={
             "asset_version": settings.asset_version,
-            "default_password": settings.default_password_in_use,
             "max_upload_mb": settings.max_upload_mb,
         },
     )
