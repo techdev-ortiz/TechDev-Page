@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-import hashlib
 import os
+import secrets
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -36,10 +36,11 @@ class Settings:
         self.allowed_email: str = (
             os.getenv("TECHDEV_ALLOWED_EMAIL", DEFAULT_ALLOWED_EMAIL).strip().lower()
         )
+        # En producción TECHDEV_SESSION_SECRET es obligatorio. Si falta, se usa
+        # un secreto aleatorio temporal y la app avisa en el registro.
         raw_secret = os.getenv("TECHDEV_SESSION_SECRET", "").strip()
-        self.session_secret: str = raw_secret or hashlib.sha256(
-            f"techdev-session::{self.allowed_email or 'sin-correo'}".encode("utf-8")
-        ).hexdigest()
+        self.session_secret_temporary: bool = not bool(raw_secret)
+        self.session_secret: str = raw_secret or secrets.token_hex(32)
         self.db_path: Path = _resolve_path("TECHDEV_DB_PATH", "data/app.db")
         self.upload_dir: Path = _resolve_path("TECHDEV_UPLOAD_DIR", "data/uploads")
         self.base_url: str = os.getenv(

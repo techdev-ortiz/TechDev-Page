@@ -179,6 +179,9 @@ El panel usa `/admin/api/*` con la cookie de sesión firmada.
 ## Seguridad
 
 - Define `TECHDEV_ALLOWED_EMAIL`, `TECHDEV_SESSION_SECRET` y el SMTP antes de publicar.
+- Si falta `TECHDEV_SESSION_SECRET`, la app arranca con un secreto temporal
+  aleatorio y escribe un aviso claro en el registro; las sesiones se cierran en
+  cada reinicio.
 - Sin `TECHDEV_SMTP_PASSWORD`, el código de acceso se escribe en el registro del
   servidor: úsalo solo en desarrollo.
 - Publica detrás de HTTPS y pasa las cabeceras `X-Forwarded-*`; Uvicorn arranca

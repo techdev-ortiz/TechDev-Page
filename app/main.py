@@ -31,6 +31,12 @@ async def lifespan(_: FastAPI):
         logger.warning(
             "SMTP sin configurar: los códigos de acceso se escriben en este registro."
         )
+    if settings.session_secret_temporary:
+        logger.warning(
+            "TECHDEV_SESSION_SECRET no está definida. Se usa un secreto temporal "
+            "aleatorio: las sesiones del panel se cierran en cada reinicio. "
+            "Defínela en producción."
+        )
     logger.info("TechDev listo · base de datos: %s", settings.db_path)
     yield
 
